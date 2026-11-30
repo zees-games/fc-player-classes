@@ -4,7 +4,7 @@ Store page: [FC Player Classes (asset 152)](https://moddingcommunity.com/a/152-f
 
 | SWAT (team 1) | Military (team 2) |
 |---|---|
-| ![SWAT LOD0, LOD1, LOD2](docs/img/swat_lods.jpg) | ![Military LOD0, LOD1, LOD2](docs/img/military_lods.jpg) |
+| ![SWAT LOD0, LOD1, LOD2](https://raw.githubusercontent.com/zees-games/fc-player-classes/main/docs/img/swat_lods.jpg) | ![Military LOD0, LOD1, LOD2](https://raw.githubusercontent.com/zees-games/fc-player-classes/main/docs/img/military_lods.jpg) |
 
 ## Classes
 
