@@ -499,10 +499,22 @@ def ease_dye(B):
 			back = [f for f in pale if f.normal.y > 0.3]
 			B.retex([f for f in pale if f.normal.y <= 0.3], "olive", 0.3)
 			B.retex(back, "camo", 0.3)   # the back carries the uniform's camo, not a flat olive slab
+	skin = set()   # the kit's skin on the head takes no team dye (the red side tinted faces pink: FC judge, TDM)
+	for f in B.bm.faces:
+		if all((B.top_bone(v) or "") == "Head" for v in f.verts):
+			x, y = B.uv_px(f)
+			r, g, b = arr[int(y) % B.H, int(x) % B.W, :3]
+			if r > 0.45 and r - b > 0.12 and r >= g:
+				skin.add(f)
+	print("skin faces", len(skin))
 	for f in B.bm.faces:
 		for l in f.loops:
 			bone = B.top_bone(l.vert) or ""
 			if f in chest:
+				continue
+			if f in skin:
+				c = l[B.col]
+				l[B.col] = (0.0, c[1], c[2], c[3])
 				continue
 			k = (0.3 if BODY == "swat" else 0.8) if bone == "Torso" else 0.3 if bone.startswith(("Foot", "Toe")) else 0.0 if (BODY == "military" and bone == "Head" and f.calc_center_median().z < 0.97) else 1.0
 			if k < 1.0:
