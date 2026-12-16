@@ -146,7 +146,7 @@ def paint_strip(rng):
 		tiles.pop("eye")   # unused on this body: the strip is full
 		tiles["camo_f"] = np.clip(camf * (0.88 + 0.24 * rng.random((CELL, CELL)))[:, :, None], 0, 1)
 	tiles["glove"] = glove_tile(rng)
-	fc = np.ones((CELL, CELL, 3)) * np.array((0.68, 0.54, 0.46))[None, None, :]
+	fc = np.ones((CELL, CELL, 3)) * np.array((0.64, 0.53, 0.47))[None, None, :]
 	fc = fc * (0.94 + 0.12 * noise(rng, CELL, CELL, 20))[:, :, None]
 	fy_, fx_ = np.mgrid[0:CELL, 0:CELL]
 	def blob(cx, cy, rx, ry, col, k):
@@ -181,7 +181,7 @@ def grow_atlas(me_list, mat):
 		med = np.median(w, axis=0)
 		lift = np.clip(med * 1.5 + (w - med) * 2.2 + 0.01, 0, 1)
 		lum = lift.mean(axis=1, keepdims=True)
-		px[..., :3][warm] = np.clip(lum + (lift - lum) * 0.6, 0, 1)   # desaturated: skin, not orange   # keep the kit's own shading, stretched: not a flat orange
+		px[..., :3][warm] = np.clip(lum + (lift - lum) * 0.35, 0, 1)   # desaturated: skin, not orange   # keep the kit's own shading, stretched: not a flat orange
 	rng = np.random.default_rng(7)
 	strip = paint_strip(rng)
 	H2 = H + STRIP
@@ -539,7 +539,7 @@ def ease_dye(B):
 				c = l[B.col]
 				l[B.col] = (0.0, c[1], c[2], c[3])
 				continue
-			k = (0.3 if BODY == "swat" else 0.8) if bone == "Torso" else (0.3 if BODY == "swat" else 0.55) if bone.startswith(("Foot", "Toe")) else 0.0 if (BODY == "military" and bone == "Head" and f.calc_center_median().z < 0.97) else 1.0
+			k = (0.3 if BODY == "swat" else 0.5) if bone == "Torso" else (0.3 if BODY == "swat" else 0.55) if bone.startswith(("Foot", "Toe")) else 0.0 if (BODY == "military" and bone == "Head" and f.calc_center_median().z < 0.97) else 1.0
 			if k < 1.0:
 				c = l[B.col]
 				l[B.col] = (c[0] * k, c[1], c[2], c[3])
@@ -599,12 +599,12 @@ def military_arms(B, lod):
 	print("trouser loops eased", lod, n, "hand faces", len(hand))
 	seg = (12, 8, 6)[lod]
 	for sgn, side in ((1, "L"), (-1, "R")):
-		B.ellipsoid((sgn * 0.092, 0.017, 0.832), (0.052, 0.054, 0.054), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.55)
+		B.ellipsoid((sgn * 0.092, 0.017, 0.832), (0.052, 0.054, 0.054), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.18)
 		# upper arm: shoulder cap to elbow; lower arm: elbow to the wrist. The cone's first radius is its low-x end.
 		for x0, x1, ra, rb, bone, cz, cy in ((0.085, 0.245, 0.054, 0.042, "UpperArm.", 0.832, 0.017), (0.236, 0.392, 0.036, 0.030, "LowerArm.", 0.846, 0.019)):
 			a, b = (ra, rb) if sgn > 0 else (rb, ra)
 			c0 = Vector((sgn * (x0 + x1) / 2, cy, cz))
-			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=0.55)
+			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=0.18)
 			# wrap the camo round the sleeve (angle round the arm, length along it) instead of the planar projection
 			col, row = tile("camo")
 			faces = {f for v in vs for f in v.link_faces if all(x in vs for x in f.verts)}
@@ -639,10 +639,10 @@ def body_parts(B, lod):
 				B.box((sx * 0.07, -0.01, 0.985), (0.05, 0.13, 0.014), "Torso", "cordura", bevel=0.003, dye=0.3, seg=1)   # shoulder straps
 				B.ellipsoid(Vector((sx * 0.078, -0.012, 0.992)), (0.036, 0.058, 0.02), "Torso", "tan", 12, 8, dye=1.0)   # team shoulder pads
 				B.box((sx * 0.1, -0.075, 0.87), (0.026, 0.045, 0.17), "Torso", "cordura", bevel=0.004, dye=0.4, seg=1)   # side plate pocket
-				pouch(B, (sx * 0.112, -0.03, 0.8), (0.03, 0.06, 0.09), "Torso", "cflap", "cordura", dye=0.2, lod=lod)   # hip utility pouch
+				pouch(B, (sx * 0.112, -0.03, 0.8), (0.03, 0.06, 0.09), "Torso", "cflap", "cordura", dye=0.05, lod=lod)   # hip utility pouch
 			B.box((0, -0.116, 0.826), (0.19, 0.008, 0.012), "Torso", "webbing", bevel=0.001, seg=1)
 			B.box((0, -0.1195, 0.945), (0.1, 0.006, 0.03), "Torso", "tan", bevel=0.002, dye=1.0, seg=1)   # team chest patch
-			B.box((0, -0.0985, 0.78), (0.19, 0.03, 0.06), "Torso", "cordura", bevel=0.005, dye=(0.45 if BODY == "military" else 0.2), seg=1)   # cummerbund
+			B.box((0, -0.0985, 0.78), (0.19, 0.03, 0.06), "Torso", "cordura", bevel=0.005, dye=(0.45 if BODY == "military" else 0.04), seg=1)   # cummerbund (swat: near-black, not the side colour)
 			B.box((0, -0.115, 0.78), (0.04, 0.006, 0.05), "Torso", "metal", bevel=0.002, seg=1)   # buckle
 	else:
 		# military: the four front mag pouches are a few pixels of smear; rebuild them on the clean tiles
@@ -654,7 +654,7 @@ def body_parts(B, lod):
 			for sx in (-1, 1):
 				B.box((sx * 0.014, y0, 0.935), (0.008, 0.003, 0.05), "Torso", "skin", rot=(0, math.radians(sx * 22), 0), bevel=0.0005, seg=1)
 		for x in (-0.096, -0.032, 0.032, 0.096):
-			pouch(B, (x, -0.088, 0.662), (0.058, 0.046, 0.104), "Torso", dye=0.6, lod=lod)
+			pouch(B, (x, -0.088, 0.662), (0.058, 0.046, 0.104), "Torso", "flap", "camo_f", dye=0.2, lod=lod)
 
 
 def export(out):
