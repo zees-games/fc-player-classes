@@ -24,3 +24,7 @@ How a class body goes from a source model to the CDN. The source models are priv
 ## 3. How Fatal Contact uses them
 
 FC looks up each team body by file name, `<body_id>.glb`, in its team-body folders. It chooses the bodies with the `team_bodies` setting (`fc_swat,fc_military`). The kit skeleton means FC's people clips, aim, crouch and gib roles work on these bodies unchanged. Until FC fetches this pack itself, put the fetched files in one of its team-body folders.
+
+## 4. Fix the parts of a finished body
+
+`tools/fix_parts.py` post-processes a finished kit GLB when the private source model is not at hand: `blender -b --factory-startup --python tools/fix_parts.py -- <swat|military> <kit body.glb> <out dir>`. It grows the atlas by a painted 256-row tile strip (old UVs rescaled, old pixels kept), replaces the torn SWAT head shards with a hood, a fitted helmet, NVG and ear cups, rebuilds the SWAT chest pouches and the military front pouches, and writes the JPEG and WebP GLBs for `stage`. Then `stage`, `pin`, `check --files`, `publish.sh` as in section 2.

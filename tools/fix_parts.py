@@ -1,0 +1,396 @@
+"""Rebuild the head gear, vest and pouches of the finished team bodies, without the private source models.
+
+    blender -b --factory-startup --python tools/fix_parts.py -- <body: swat|military> <in kit.glb> <out dir>
+
+Writes `<out dir>/fc_<body>.glb` (JPEG atlas) and `fc_<body>.webp.glb` (WebP atlas). `python3 tools/models.py pin`
+then re-hashes them. The raw Sketchfab downloads are private, so this works on the published kit GLB:
+
+- The atlas grows a painted strip below the old one (the old UVs are rescaled, the old pixels untouched). The
+  strip holds clean tiles for the parts below, so they are not stretched across the smeared source islands.
+- SWAT: the old head was a face patch floating in a cloud of decimated shards (no skull, a helmet that was a
+  few torn plates). The shards go; a hood (skull), eyes, a fitted helmet shell with rails, NVG mount and
+  stowed goggles, ear cups, chin strap and mic replace them. The face patch stays and reads in front of the hood.
+- Both: the belt and chest pouches are rebuilt as bevelled boxes with flaps, buckles and webbing on the tiles.
+
+Vertex colour follows the kit: red is how far the team dye may tint a vertex, green and blue stay 1.
+"""
+import bpy, bmesh, sys, math, os
+import numpy as np
+from mathutils import Vector, Matrix
+
+argv = sys.argv[sys.argv.index("--") + 1:]
+BODY, SRC, OUT = argv[0], argv[1], argv[2]
+
+STRIP = 256          # pixel rows added under the old atlas
+CELL = 128           # tile size
+CELLS = {}           # name -> (col, row) in the strip, row 0 is the lowest
+
+
+def tile(name):
+	return CELLS[name]
+
+
+# ----------------------------------------------------------------------------- texture strip
+def noise(rng, h, w, scale):
+	"""Smooth value noise, 0..1."""
+	gh, gw = max(2, h // scale), max(2, w // scale)
+	g = rng.random((gh + 1, gw + 1))
+	ys = np.linspace(0, gh, h, endpoint=False)
+	xs = np.linspace(0, gw, w, endpoint=False)
+	y0, x0 = ys.astype(int), xs.astype(int)
+	fy, fx = (ys - y0)[:, None], (xs - x0)[None, :]
+	fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
+	a = g[y0][:, x0] * (1 - fx) + g[y0][:, x0 + 1] * fx
+	b = g[y0 + 1][:, x0] * (1 - fx) + g[y0 + 1][:, x0 + 1] * fx
+	return a * (1 - fy) + b * fy
+
+
+def weave(h, w, period, depth):
+	y, x = np.mgrid[0:h, 0:w]
+	a = (np.sin(x * 2 * math.pi / period) * np.sin(y * 2 * math.pi / period)) * 0.5 + 0.5
+	return 1.0 - depth * (1.0 - a)
+
+
+def fabric(rng, base, var=0.08, period=3, depth=0.25):
+	n = noise(rng, CELL, CELL, 16) * 0.6 + noise(rng, CELL, CELL, 4) * 0.4
+	f = weave(CELL, CELL, period, depth) * (1.0 + var * (n - 0.5) * 2)
+	return np.clip(np.array(base)[None, None, :] * f[:, :, None], 0, 1)
+
+
+def stitch_border(img, inset, col, dash=5):
+	for i in range(inset, CELL - inset):
+		if (i // dash) % 2 == 0:
+			for (y, x) in ((inset, i), (CELL - 1 - inset, i), (i, inset), (i, CELL - 1 - inset)):
+				img[y, x] = col
+	return img
+
+
+def paint_strip(rng):
+	"""The strip's tiles, as float RGB rows bottom-up in (STRIP, 1024, 3)."""
+	strip = np.zeros((STRIP, 1024, 3), dtype=np.float32)
+	tiles = {}
+	tiles["hood"] = fabric(rng, (0.055, 0.055, 0.06), 0.25, 3, 0.45)
+	skin = np.array((0.74, 0.55, 0.44))[None, None, :] * (0.94 + 0.12 * noise(rng, CELL, CELL, 24))[:, :, None]
+	tiles["skin"] = np.clip(skin, 0, 1)
+	h = np.array((0.095, 0.1, 0.085))[None, None, :] * (0.85 + 0.3 * noise(rng, CELL, CELL, 6))[:, :, None]
+	h = h * (0.9 + 0.2 * rng.random((CELL, CELL)))[:, :, None]
+	tiles["shell"] = np.clip(h, 0, 1)
+	m = np.array((0.11, 0.11, 0.12))[None, None, :] * (0.8 + 0.4 * noise(rng, CELL, CELL, 5))[:, :, None]
+	tiles["metal"] = np.clip(m, 0, 1)
+	tiles["cordura"] = fabric(rng, (0.075, 0.078, 0.07), 0.2, 2, 0.5)
+	pouch = fabric(rng, (0.30, 0.31, 0.19), 0.18, 3, 0.35)
+	tiles["olive"] = pouch
+	eye = np.ones((CELL, CELL, 3)) * np.array((0.88, 0.86, 0.84))
+	yy, xx = np.mgrid[0:CELL, 0:CELL]
+	r = np.hypot(yy - CELL / 2, xx - CELL / 2)
+	eye[r < 30] = (0.30, 0.22, 0.14)
+	eye[r < 28] = (0.16, 0.30, 0.42) if BODY == "swat" else (0.30, 0.18, 0.1)
+	eye[r < 14] = (0.01, 0.01, 0.01)
+	eye[(r < 8) & (xx < CELL / 2 - 4) & (yy < CELL / 2 - 4)] = (0.9, 0.9, 0.9)
+	tiles["eye"] = eye
+	web = fabric(rng, (0.2, 0.19, 0.13), 0.1, 2, 0.5)
+	tiles["webbing"] = web
+	lens = np.ones((CELL, CELL, 3)) * np.array((0.02, 0.05, 0.03))
+	lens[r < 54] = (0.05, 0.4, 0.14)
+	lens[r < 38] = (0.2, 0.75, 0.3)
+	tiles["lens"] = lens
+	tiles["flap"] = stitch_border(fabric(rng, (0.27, 0.28, 0.17), 0.2, 3, 0.35), 8, (0.13, 0.13, 0.08))
+	tiles["cflap"] = stitch_border(fabric(rng, (0.09, 0.095, 0.085), 0.2, 2, 0.5), 8, (0.17, 0.17, 0.16))
+	tiles["tan"] = fabric(rng, (0.42, 0.34, 0.22), 0.15, 3, 0.35)
+	tiles["plate"] = np.clip(np.array((0.11, 0.115, 0.115))[None, None, :] * (0.85 + 0.3 * noise(rng, CELL, CELL, 8))[:, :, None], 0, 1)
+	names = list(tiles)
+	for i, n in enumerate(names):
+		c, rr = i % 8, i // 8
+		CELLS[n] = (c, rr)
+		strip[rr * CELL:(rr + 1) * CELL, c * CELL:(c + 1) * CELL] = tiles[n]
+	return strip
+
+
+def grow_atlas(me_list, mat):
+	node = [n for n in mat.node_tree.nodes if n.type == "TEX_IMAGE"][0]
+	old = node.image
+	W, H = old.size
+	px = np.array(old.pixels[:], dtype=np.float32).reshape(H, W, 4)
+	rng = np.random.default_rng(7)
+	strip = paint_strip(rng)
+	H2 = H + STRIP
+	new = np.ones((H2, W, 4), dtype=np.float32)
+	new[:STRIP, :, :3] = strip
+	new[STRIP:] = px
+	img = bpy.data.images.new("team_atlas", W, H2, alpha=False)
+	img.pixels.foreach_set(new.ravel())
+	print("DBG", new.mean(), np.array(img.pixels[:]).mean()); img.update()
+	tmp = os.path.join(OUT, "_atlas_tmp.png")
+	os.makedirs(OUT, exist_ok=True)
+	img.filepath_raw = tmp
+	img.file_format = "PNG"
+	img.save()
+	bpy.data.images.remove(img)
+	img = bpy.data.images.load(tmp)
+	img.name = "team_atlas"
+	img.pack()
+	os.remove(tmp)
+	node.image = img
+	for me in me_list:
+		uv = me.uv_layers.active.data
+		a = np.empty(len(uv) * 2, dtype=np.float32)
+		uv.foreach_get("uv", a)
+		a = a.reshape(-1, 2)
+		a[:, 1] = a[:, 1] * H / H2 + STRIP / H2
+		uv.foreach_set("uv", a.ravel())
+	return W, H2
+
+
+# ----------------------------------------------------------------------------- geometry
+class Builder:
+	def __init__(self, ob, size):
+		self.ob, self.me = ob, ob.data
+		self.W, self.H = size
+		self.bm = bmesh.new()
+		self.bm.from_mesh(self.me)
+		self.uv = self.bm.loops.layers.uv.active
+		self.col = self.bm.loops.layers.color.active
+		self.dl = self.bm.verts.layers.deform.verify()
+		self.vg = {g.name: g.index for g in ob.vertex_groups}
+
+	def finish(self):
+		self.bm.to_mesh(self.me)
+		self.bm.free()
+
+	def _new(self, geom_fn):
+		before = set(self.bm.verts)
+		geom_fn()
+		return [v for v in self.bm.verts if v not in before]
+
+	def part(self, verts, bone, tname, dye=0.0, bbox=None):
+		"""Skin, colour and UV the faces made from verts."""
+		vs = set(verts)
+		faces = {f for v in vs for f in v.link_faces if all(x in vs for x in f.verts)}
+		for v in vs:
+			v[self.dl].clear()
+			v[self.dl][self.vg[bone]] = 1.0
+		if bbox is None:
+			lo = Vector((min(v.co[i] for v in vs) for i in range(3)))
+			hi = Vector((max(v.co[i] for v in vs) for i in range(3)))
+		else:
+			lo, hi = bbox
+		size = hi - lo
+		c, r = tile(tname)
+		u0, v0 = (c * CELL + 3) / self.W, (r * CELL + 3) / self.H
+		du, dv = (CELL - 6) / self.W, (CELL - 6) / self.H
+		for f in faces:
+			n = f.normal
+			ax = max(range(3), key=lambda i: abs(n[i]))
+			a, b = [i for i in range(3) if i != ax]
+			for l in f.loops:
+				p = l.vert.co
+				s = (p[a] - lo[a]) / max(size[a], 1e-6)
+				t = (p[b] - lo[b]) / max(size[b], 1e-6)
+				l[self.uv].uv = (u0 + min(max(s, 0), 1) * du, v0 + min(max(t, 0), 1) * dv)
+				l[self.col] = (dye, 1.0, 1.0, 1.0)
+		return faces
+
+	def box(self, c, size, bone, tname, rot=(0, 0, 0), bevel=0.003, dye=0.0, seg=2):
+		def mk():
+			bmesh.ops.create_cube(self.bm, size=1.0)
+		vs = self._new(mk)
+		m = Matrix.Translation(Vector(c)) @ Matrix.Rotation(rot[2], 4, "Z") @ Matrix.Rotation(rot[1], 4, "Y") @ Matrix.Rotation(rot[0], 4, "X") @ Matrix.Diagonal(Vector(size).to_4d())
+		bmesh.ops.transform(self.bm, matrix=m, verts=vs)
+		if bevel > 0 and seg > 0:
+			edges = list({e for v in vs for e in v.link_edges})
+			res = bmesh.ops.bevel(self.bm, geom=edges, offset=bevel, segments=seg, affect="EDGES")
+			vs = list({v for v in self.bm.verts if v in vs} | set(res["verts"]) | {v for f in res["faces"] for v in f.verts})
+		self.part(vs, bone, tname, dye)
+		return vs
+
+	def cyl(self, c, r, depth, bone, tname, axis="X", seg=10, dye=0.0, r2=None):
+		def mk():
+			bmesh.ops.create_cone(self.bm, cap_ends=True, segments=seg, radius1=r, radius2=r if r2 is None else r2, depth=depth)
+		vs = self._new(mk)
+		rot = {"X": Matrix.Rotation(math.pi / 2, 4, "Y"), "Y": Matrix.Rotation(math.pi / 2, 4, "X"), "Z": Matrix.Identity(4)}[axis]
+		bmesh.ops.transform(self.bm, matrix=Matrix.Translation(Vector(c)) @ rot, verts=vs)
+		self.part(vs, bone, tname, dye)
+		return vs
+
+	def ellipsoid(self, c, radii, bone, tname, seg=16, rings=10, keep=None, thickness=0.0, dye=0.0, tfn=None):
+		def mk():
+			bmesh.ops.create_uvsphere(self.bm, u_segments=seg, v_segments=rings, radius=1.0)
+		vs = self._new(mk)
+		bmesh.ops.transform(self.bm, matrix=Matrix.Translation(Vector(c)) @ Matrix.Diagonal(Vector(radii).to_4d()), verts=vs)
+		if keep:
+			dead = [v for v in vs if not keep(v.co)]
+			bmesh.ops.delete(self.bm, geom=dead, context="VERTS")
+			vs = [v for v in vs if v.is_valid]
+		if thickness > 0:
+			faces = list({f for v in vs for f in v.link_faces})
+			res = bmesh.ops.solidify(self.bm, geom=faces, thickness=thickness)
+			vs = list(set(vs) | {v for g in res["geom"] if isinstance(g, bmesh.types.BMFace) for v in g.verts})
+		faces = self.part(vs, bone, tname, dye)
+		if tfn:
+			for f in faces:
+				name = tfn(f.calc_center_median())
+				c2, r2 = tile(name)
+				u0, v0 = (c2 * CELL + 3) / self.W, (r2 * CELL + 3) / self.H
+				du, dv = (CELL - 6) / self.W, (CELL - 6) / self.H
+				for l in f.loops:
+					p = l.vert.co - Vector(c)
+					l[self.uv].uv = (u0 + (0.5 + p[0] / (2 * radii[0])) * du, v0 + (0.5 + p[2] / (2 * radii[2])) * dv)
+		return vs
+
+	def delete_faces(self, pred):
+		dead = [f for f in self.bm.faces if pred(f)]
+		bmesh.ops.delete(self.bm, geom=dead, context="FACES")
+		loose = [v for v in self.bm.verts if not v.link_faces]
+		bmesh.ops.delete(self.bm, geom=loose, context="VERTS")
+		return len(dead)
+
+	def top_bone(self, v):
+		w = v[self.dl]
+		if not w:
+			return None
+		k = max(w.keys(), key=lambda i: w[i])
+		names = {i: n for n, i in self.vg.items()}
+		return names[k]
+
+	def uv_px(self, f):
+		us = [l[self.uv].uv for l in f.loops]
+		return (sum(u.x for u in us) / len(us) * self.W, sum(u.y for u in us) / len(us) * self.H)
+
+
+# ----------------------------------------------------------------------------- bodies
+def swat_head(B, lod):
+	"""Replace the torn head shards with a hood, a fitted helmet and its kit."""
+	c = Vector((0, 0.025, 1.098))
+	seg, rings = (18, 12) if lod == 0 else (12, 8) if lod == 1 else (8, 6)
+
+	def hood_tile(p):
+		x, y, z = p.x, p.y - c.y, p.z
+		return "skin" if (y < -0.012 and 1.06 < z < 1.145 and abs(x) < 0.052) else "hood"
+	B.ellipsoid(c, (0.066, 0.056, 0.095), "Head", "hood", seg, rings, tfn=hood_tile)
+	for sx in (-1, 1):
+		e = B.ellipsoid((sx * 0.0245, -0.027, 1.107), (0.0085, 0.0085, 0.0085), "Head", "eye", 8, 6)
+		for v in e:
+			pass
+	hc = Vector((0, 0.022, 1.118))
+
+	def rim(p):
+		t = (p.y - hc.y) / 0.092
+		return 1.088 + 0.058 * max(0.0, -t) - 0.018 * max(0.0, t)
+	B.ellipsoid(hc, (0.083, 0.094, 0.082), "Head", "shell", seg + 4, rings + 2,
+		keep=lambda p: p.z > rim(p), thickness=-0.005 if lod < 2 else 0.0)
+	# brim lip and band so the shell edge reads as a helmet
+	if lod < 2:
+		B.box((0, -0.074, 1.143), (0.12, 0.012, 0.007), "Head", "shell", bevel=0.002, seg=1)
+	# rails, NVG mount and stowed goggles
+	for sx in (-1, 1):
+		B.box((sx * 0.083, 0.03, 1.118), (0.007, 0.05, 0.014), "Head", "metal", bevel=0.0015, seg=1)
+	B.box((0, -0.066, 1.150), (0.036, 0.022, 0.034), "Head", "metal", bevel=0.003)
+	gy, gz, tilt = -0.062, 1.178, math.radians(-50)
+	B.box((0, gy, gz), (0.08, 0.034, 0.03), "Head", "metal", rot=(tilt, 0, 0), bevel=0.004)
+	if lod < 2:
+		for sx in (-1, 1):
+			B.cyl((sx * 0.02, gy - 0.012, gz + 0.012), 0.0125, 0.026, "Head", "lens", axis="Y", seg=10 if lod == 0 else 8)
+	# counterweight pouch, ear cups, chin strap, boom mic
+	B.box((0, 0.118, 1.105), (0.07, 0.034, 0.05), "Head", "cordura", bevel=0.004)
+	for sx in (-1, 1):
+		B.box((sx * 0.072, 0.03, 1.07), (0.016, 0.052, 0.054), "Head", "cordura", bevel=0.005)
+		if lod < 2:
+			B.box((sx * 0.062, -0.012, 1.02), (0.006, 0.012, 0.085), "Head", "webbing", rot=(0, math.radians(-sx * 18), 0), bevel=0.0015, seg=1)
+	B.box((0, -0.045, 0.996), (0.05, 0.026, 0.01), "Head", "webbing", bevel=0.002, seg=1)
+	if lod == 0:
+		B.box((-0.066, -0.02, 1.045), (0.004, 0.058, 0.004), "Head", "metal", rot=(0, 0, math.radians(-25)), bevel=0.001, seg=1)
+		B.cyl((-0.047, -0.058, 1.03), 0.007, 0.014, "Head", "metal", axis="Y", seg=8)
+
+
+def pouch(B, c, size, bone, flap_tile="flap", body_tile="olive", dye=0.0, lod=0, buckle=True):
+	"""One mag pouch: bevelled body, a flap with a stitch tile, a strap and a buckle."""
+	x, y, z = c
+	sx, sy, sz = size
+	B.box((x, y, z), (sx, sy, sz), bone, body_tile, bevel=0.003, dye=dye, seg=2 if lod == 0 else 1)
+	B.box((x, y - sy * 0.5 - 0.0015, z + sz * 0.22), (sx * 0.96, 0.005, sz * 0.5), bone, flap_tile, bevel=0.002, dye=dye, seg=1)
+	if lod < 2 and buckle:
+		B.box((x, y - sy * 0.5 - 0.005, z - sz * 0.08), (sx * 0.2, 0.004, sz * 0.4), bone, "webbing", bevel=0.001, seg=1)
+		B.box((x, y - sy * 0.5 - 0.007, z - sz * 0.22), (sx * 0.26, 0.004, sz * 0.12), bone, "metal", bevel=0.001, seg=1)
+
+
+BUILD = {}
+
+
+def main():
+	bpy.ops.wm.read_factory_settings(use_empty=True)
+	bpy.ops.import_scene.gltf(filepath=SRC)
+	obs = [bpy.data.objects[n] for n in ("LOD0", "LOD1", "LOD2")]
+	mat = obs[0].data.materials[0]
+	W, H2 = grow_atlas([o.data for o in obs], mat)
+	rect = None
+	for lod, ob in enumerate(obs):
+		B = Builder(ob, (W, H2))
+		B.lod = lod
+		if BODY == "swat":
+			head_swat(B, lod)
+		else:
+			head_mil(B, lod)
+		body_parts(B, lod)
+		B.finish()
+	export(OUT)
+
+
+def head_swat(B, lod):
+	# face patch: Head faces whose UV centre lands in the patch's atlas rectangle (old atlas, below the strip)
+	def old_px(f):
+		x, y = B.uv_px(f)
+		return x, y
+	def is_patch(f):
+		x, y = old_px(f)
+		yb = y - STRIP
+		return 855 < x < 1024 and 100 < (512 - yb) < 175 and False
+	keep_patch = lambda f: False
+	def dead(f):
+		if not all(B.top_bone(v) == "Head" for v in f.verts):
+			return False
+		z = sum(v.co.z for v in f.verts) / 3.0
+		return z > 0.965
+	# the patch is the only skin-coloured head island: its atlas pixel is pale (red > 0.6)
+	px = None
+	pimg = [n for n in bpy.data.materials["team_atlas"].node_tree.nodes if n.type == "TEX_IMAGE"][0].image
+	arr = np.array(pimg.pixels[:], dtype=np.float32).reshape(pimg.size[1], pimg.size[0], 4)
+
+	def skin_face(f):
+		x, y = B.uv_px(f)
+		xi, yi = int(x) % B.W, int(y) % B.H
+		r, g, b = arr[yi, xi, :3]
+		return yi >= STRIP and r > 0.62 and g > 0.42 and r - b > 0.2
+	n = B.delete_faces(lambda f: dead(f) and not skin_face(f))
+	print("head faces removed", B.lod, n)
+	swat_head(B, lod)
+
+
+def head_mil(B, lod):
+	pass
+
+
+def body_parts(B, lod):
+	if BODY == "swat":
+		# chest rig: three mag pouches with flaps and a webbing strap on the plate carrier
+		for i, x in enumerate((-0.058, 0.0, 0.058)):
+			pouch(B, (x, -0.108, 0.862), (0.05, 0.026, 0.066), "Torso", "cflap", "cordura", lod=lod)
+		if lod < 2:
+			B.box((0, -0.116, 0.826), (0.19, 0.008, 0.012), "Torso", "webbing", bevel=0.001, seg=1)
+	else:
+		# military: the four front mag pouches are a few pixels of smear; rebuild them on the clean tiles
+		n = B.delete_faces(lambda f: all(v.co.y < -0.07 and 0.585 < v.co.z < 0.715 and abs(v.co.x) < 0.14 for v in f.verts))
+		print("pouch faces removed", lod, n)
+		for x in (-0.096, -0.032, 0.032, 0.096):
+			pouch(B, (x, -0.088, 0.662), (0.058, 0.046, 0.104), "Torso", dye=1.0, lod=lod)
+
+
+def export(out):
+	os.makedirs(out, exist_ok=True)
+	name = "fc_" + BODY
+	for fmt, fn in (("JPEG", name + ".glb"), ("WEBP", name + ".webp.glb")):
+		bpy.ops.export_scene.gltf(filepath=os.path.join(out, fn), export_format="GLB", export_image_format=fmt,
+			export_jpeg_quality=85, export_image_quality=85, export_image_add_webp=False, export_image_webp_fallback=False,
+			export_yup=True, export_skins=True, export_animations=False, export_vertex_color="MATERIAL")
+
+
+main()
