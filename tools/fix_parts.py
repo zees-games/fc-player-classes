@@ -491,7 +491,7 @@ def ease_dye(B):
 			chest.append(f)
 	print("bare chest faces", len(chest))
 	if chest:
-		B.retex(chest, "camo_f" if BODY == "military" else "cordura", 0.4 if BODY == "military" else 0.4)   # military: the front wears the same camo and dye as the back
+		B.retex(chest, "camo_f" if BODY == "military" else "cordura", 0.4 if BODY == "military" else 0.15)   # military: the front wears the same camo and dye as the back
 	if BODY == "military":   # the kit's vest panels (back above all) are near white under game light: put them on the olive tile
 		pale = []
 		for f in B.bm.faces:
@@ -624,11 +624,11 @@ def body_parts(B, lod):
 	if BODY == "swat":
 		# chest rig: three mag pouches with flaps and a webbing strap on the plate carrier
 		for i, x in enumerate((-0.058, 0.0, 0.058)):
-			pouch(B, (x, -0.108, 0.862), (0.05, 0.026, 0.066), "Torso", "cflap", "cordura", dye=0.2, lod=lod)
-		B.box((0, -0.102, 0.872), (0.21, 0.028, 0.2), "Torso", "cordura", bevel=0.011, dye=0.2, seg=3 if lod == 0 else 2)   # plate carrier front, thick and rounded
+			pouch(B, (x, -0.108, 0.862), (0.05, 0.026, 0.066), "Torso", "cflap", "cordura", dye=0.06, lod=lod)
+		B.box((0, -0.102, 0.872), (0.21, 0.028, 0.2), "Torso", "cordura", bevel=0.011, dye=0.08, seg=3 if lod == 0 else 2)   # plate carrier front, thick and rounded
 		B.box((0, -0.1175, 0.9), (0.16, 0.012, 0.13), "Torso", "plate", bevel=0.005, seg=2 if lod < 2 else 1)   # ceramic plate insert, standing proud
 		if lod < 2:
-			B.box((0, 0.136, 0.9), (0.2, 0.026, 0.2), "Torso", "cordura", bevel=0.01, dye=0.2, seg=2)   # back plate carrier
+			B.box((0, 0.136, 0.9), (0.2, 0.026, 0.2), "Torso", "cordura", bevel=0.01, dye=0.08, seg=2)   # back plate carrier
 		if lod < 2:
 			for zz in (0.835, 0.955):   # MOLLE rails above and below the plate: panel lines on the carrier
 				B.box((0, -0.1145, zz), (0.2, 0.004, 0.012), "Torso", "webbing", bevel=0.001, seg=1)
@@ -636,9 +636,9 @@ def body_parts(B, lod):
 				B.box((sx * 0.1, -0.1145, 0.895), (0.008, 0.004, 0.13), "Torso", "webbing", bevel=0.001, seg=1)
 		if lod < 2:
 			for sx in (-1, 1):
-				B.box((sx * 0.07, -0.01, 0.985), (0.05, 0.13, 0.014), "Torso", "cordura", bevel=0.003, dye=0.3, seg=1)   # shoulder straps
-				B.ellipsoid(Vector((sx * 0.078, -0.012, 0.992)), (0.036, 0.058, 0.02), "Torso", "tan", 12, 8, dye=1.0)   # team shoulder pads
-				B.box((sx * 0.1, -0.075, 0.87), (0.026, 0.045, 0.17), "Torso", "cordura", bevel=0.004, dye=0.4, seg=1)   # side plate pocket
+				B.box((sx * 0.07, -0.01, 0.985), (0.05, 0.13, 0.014), "Torso", "cordura", bevel=0.003, dye=0.1, seg=1)   # shoulder straps
+				B.ellipsoid(Vector((sx * 0.078, -0.012, 0.992)), (0.036, 0.058, 0.02), "Torso", "tan", 12, 8, dye=0.6)   # team shoulder pads (the tan weave shows through)
+				B.box((sx * 0.1, -0.075, 0.87), (0.026, 0.045, 0.17), "Torso", "cordura", bevel=0.004, dye=0.12, seg=1)   # side plate pocket
 				pouch(B, (sx * 0.112, -0.03, 0.8), (0.03, 0.06, 0.09), "Torso", "cflap", "cordura", dye=0.05, lod=lod)   # hip utility pouch
 			B.box((0, -0.116, 0.826), (0.19, 0.008, 0.012), "Torso", "webbing", bevel=0.001, seg=1)
 			B.box((0, -0.1195, 0.945), (0.1, 0.006, 0.03), "Torso", "tan", bevel=0.002, dye=1.0, seg=1)   # team chest patch

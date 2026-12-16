@@ -19,10 +19,10 @@
             "model": {
                 "file": "fc_swat.glb",
                 "bytes": 2351008,
-                "sha256": "267c1086f0dbcb06892c810a83cd7b98e4668fa4a7f37cc1efd9c04c0d9d6794",
+                "sha256": "50c004a59c4181f7a194d4f4dd6b69ca1f94bde7a97ff19c838b62636d10b79d",
                 "web_file": "fc_swat.webp.glb",
                 "web_bytes": 2320876,
-                "web_sha256": "af6d9056ccd2b7453cc6b508b50e9d63032ca8cdddc9736b79f04abb7620a8d9"
+                "web_sha256": "02102db19007a84c5682c890608cc964ff4dada9ccb8a0e7e4f5cbd876c32c8b"
             },
             "lods": [
                 {
