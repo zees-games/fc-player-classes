@@ -400,9 +400,22 @@ def head_swat(B, lod):
 
 def ease_dye(B):
 	"""The team dye took the vest and the boots to a flat navy: keep part of the material (vertex red is how far the dye may go)."""
+	pimg = [n for n in bpy.data.materials["team_atlas"].node_tree.nodes if n.type == "TEX_IMAGE"][0].image
+	arr = np.array(pimg.pixels[:], dtype=np.float32).reshape(pimg.size[1], pimg.size[0], 4)
+	chest = []
+	for f in B.bm.faces:
+		x, y = B.uv_px(f)
+		r, g, b = arr[int(y) % B.H, int(x) % B.W, :3]
+		if r - g > 0.03 and g - b > 0.01 and (B.top_bone(f.verts[0]) or "") == "Torso" and f.calc_center_median().z < 0.87 and f.normal.y < -0.2:
+			chest.append(f)
+	print("bare chest faces", len(chest))
+	if chest:
+		B.retex(chest, "cordura", 0.45)
 	for f in B.bm.faces:
 		for l in f.loops:
 			bone = B.top_bone(l.vert) or ""
+			if f in chest:
+				continue
 			k = 0.55 if bone == "Torso" else 0.3 if bone.startswith(("Foot", "Toe")) else 1.0
 			if k < 1.0:
 				c = l[B.col]
