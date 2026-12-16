@@ -537,7 +537,7 @@ def ease_dye(B):
 				c = l[B.col]
 				l[B.col] = (0.0, c[1], c[2], c[3])
 				continue
-			k = (0.3 if BODY == "swat" else 1.0) if bone == "Torso" else (0.3 if BODY == "swat" else 0.55) if bone.startswith(("Foot", "Toe")) else 0.0 if (BODY == "military" and bone == "Head" and f.calc_center_median().z < 0.97) else 1.0
+			k = (0.3 if BODY == "swat" else 0.8) if bone == "Torso" else (0.3 if BODY == "swat" else 0.55) if bone.startswith(("Foot", "Toe")) else 0.0 if (BODY == "military" and bone == "Head" and f.calc_center_median().z < 0.97) else 1.0
 			if k < 1.0:
 				c = l[B.col]
 				l[B.col] = (c[0] * k, c[1], c[2], c[3])
@@ -588,17 +588,17 @@ def military_arms(B, lod):
 		for l in f.loops:
 			if B.top_bone(l.vert) in legs:
 				c = l[B.col]
-				l[B.col] = (c[0] * 0.85, c[1], c[2], c[3])
+				l[B.col] = (c[0] * 0.65, c[1], c[2], c[3])
 				n += 1
 	print("trouser loops eased", lod, n, "hand faces", len(hand))
 	seg = (12, 8, 6)[lod]
 	for sgn, side in ((1, "L"), (-1, "R")):
-		B.ellipsoid((sgn * 0.092, 0.017, 0.832), (0.052, 0.054, 0.054), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=1.0)
+		B.ellipsoid((sgn * 0.092, 0.017, 0.832), (0.052, 0.054, 0.054), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.85)
 		# upper arm: shoulder cap to elbow; lower arm: elbow to the wrist. The cone's first radius is its low-x end.
 		for x0, x1, ra, rb, bone, cz, cy in ((0.085, 0.245, 0.054, 0.042, "UpperArm.", 0.832, 0.017), (0.236, 0.392, 0.036, 0.030, "LowerArm.", 0.846, 0.019)):
 			a, b = (ra, rb) if sgn > 0 else (rb, ra)
 			c0 = Vector((sgn * (x0 + x1) / 2, cy, cz))
-			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=1.0)
+			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=0.85)
 			# wrap the camo round the sleeve (angle round the arm, length along it) instead of the planar projection
 			col, row = tile("camo")
 			faces = {f for v in vs for f in v.link_faces if all(x in vs for x in f.verts)}
@@ -619,7 +619,7 @@ def body_parts(B, lod):
 		# chest rig: three mag pouches with flaps and a webbing strap on the plate carrier
 		for i, x in enumerate((-0.058, 0.0, 0.058)):
 			pouch(B, (x, -0.108, 0.862), (0.05, 0.026, 0.066), "Torso", "cflap", "cordura", dye=0.35, lod=lod)
-		B.box((0, -0.102, 0.872), (0.21, 0.02, 0.2), "Torso", "cordura", bevel=0.006, dye=0.65, seg=2 if lod == 0 else 1)   # plate carrier front
+		B.box((0, -0.102, 0.872), (0.21, 0.02, 0.2), "Torso", "cordura", bevel=0.006, dye=(0.65 if BODY == "military" else 0.3), seg=2 if lod == 0 else 1)   # plate carrier front
 		B.box((0, -0.1135, 0.9), (0.16, 0.006, 0.13), "Torso", "plate", bevel=0.004, seg=1)   # ceramic plate insert
 		if lod < 2:
 			for zz in (0.835, 0.955):   # MOLLE rails above and below the plate: panel lines on the carrier
@@ -634,7 +634,7 @@ def body_parts(B, lod):
 				pouch(B, (sx * 0.112, -0.03, 0.8), (0.03, 0.06, 0.09), "Torso", "cflap", "cordura", dye=0.35, lod=lod)   # hip utility pouch
 			B.box((0, -0.116, 0.826), (0.19, 0.008, 0.012), "Torso", "webbing", bevel=0.001, seg=1)
 			B.box((0, -0.1195, 0.945), (0.1, 0.006, 0.03), "Torso", "tan", bevel=0.002, dye=1.0, seg=1)   # team chest patch
-			B.box((0, -0.0985, 0.78), (0.19, 0.03, 0.06), "Torso", "cordura", bevel=0.005, dye=0.65, seg=1)   # cummerbund
+			B.box((0, -0.0985, 0.78), (0.19, 0.03, 0.06), "Torso", "cordura", bevel=0.005, dye=(0.65 if BODY == "military" else 0.3), seg=1)   # cummerbund
 			B.box((0, -0.115, 0.78), (0.04, 0.006, 0.05), "Torso", "metal", bevel=0.002, seg=1)   # buckle
 	else:
 		# military: the four front mag pouches are a few pixels of smear; rebuild them on the clean tiles
