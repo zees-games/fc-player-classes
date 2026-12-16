@@ -60,10 +60,10 @@
             "model": {
                 "file": "fc_military.glb",
                 "bytes": 1512468,
-                "sha256": "62e58b06be8189fcb43cff7d5e1bda50804bee95cf0a1971e17400b4b494d9eb",
+                "sha256": "bf3e953a194086cad17fa35226c4f223c506ffa1573752ee0137518c31b98f00",
                 "web_file": "fc_military.webp.glb",
                 "web_bytes": 1465736,
-                "web_sha256": "d7fd6db9c747cf91e2bc54f87543ad81bb6d802588a06b7837ba9894943f09af"
+                "web_sha256": "dbde4899363b381ddcbd7ab0cabfce318c4a2d71f2cc3192c83e571c615cc206"
             },
             "lods": [
                 {

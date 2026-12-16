@@ -502,7 +502,7 @@ def ease_dye(B):
 			bone = B.top_bone(l.vert) or ""
 			if f in chest:
 				continue
-			k = (0.3 if BODY == "swat" else 0.8) if bone == "Torso" else 0.3 if bone.startswith(("Foot", "Toe")) else 1.0
+			k = (0.3 if BODY == "swat" else 0.8) if bone == "Torso" else 0.3 if bone.startswith(("Foot", "Toe")) else 0.0 if (BODY == "military" and bone == "Head" and f.calc_center_median().z < 0.97) else 1.0
 			if k < 1.0:
 				c = l[B.col]
 				l[B.col] = (c[0] * k, c[1], c[2], c[3])
@@ -553,7 +553,7 @@ def military_arms(B, lod):
 		for l in f.loops:
 			if B.top_bone(l.vert) in legs:
 				c = l[B.col]
-				l[B.col] = (c[0] * 0.6, c[1], c[2], c[3])
+				l[B.col] = (c[0] * 0.45, c[1], c[2], c[3])
 				n += 1
 	print("trouser loops eased", lod, n, "hand faces", len(hand))
 	seg = (12, 8, 6)[lod]
