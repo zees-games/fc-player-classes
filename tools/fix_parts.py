@@ -497,8 +497,8 @@ def ease_dye(B):
 		print("vest island faces", len(pale))
 		if pale:
 			back = [f for f in pale if f.normal.y > 0.3]
-			B.retex([f for f in pale if f.normal.y <= 0.3], "olive", 0.3)
-			B.retex(back, "camo", 0.3)   # the back carries the uniform's camo, not a flat olive slab
+			B.retex([f for f in pale if f.normal.y <= 0.3], "olive", 0.65)
+			B.retex(back, "camo", 0.65)   # the back carries the uniform's camo, not a flat olive slab
 	skin = set()   # the kit's skin on the head takes no team dye (the red side tinted faces pink: FC judge, TDM)
 	for f in B.bm.faces:
 		if all((B.top_bone(v) or "") == "Head" for v in f.verts):
@@ -516,7 +516,7 @@ def ease_dye(B):
 				c = l[B.col]
 				l[B.col] = (0.0, c[1], c[2], c[3])
 				continue
-			k = (0.3 if BODY == "swat" else 0.8) if bone == "Torso" else 0.3 if bone.startswith(("Foot", "Toe")) else 0.0 if (BODY == "military" and bone == "Head" and f.calc_center_median().z < 0.97) else 1.0
+			k = (0.3 if BODY == "swat" else 1.0) if bone == "Torso" else 0.3 if bone.startswith(("Foot", "Toe")) else 0.0 if (BODY == "military" and bone == "Head" and f.calc_center_median().z < 0.97) else 1.0
 			if k < 1.0:
 				c = l[B.col]
 				l[B.col] = (c[0] * k, c[1], c[2], c[3])
@@ -544,7 +544,7 @@ def head_mil(B, lod):
 		t = (p.y - hc.y) / 0.074
 		return 0.975 + 0.015 * max(0.0, -t) - 0.03 * max(0.0, t)
 	B.ellipsoid(hc, (0.064, 0.077, 0.072), "Head", "camo", seg + 4, rings + 2,
-		keep=lambda p: p.z > rim(p), thickness=-0.005 if lod < 2 else 0.0)
+		keep=lambda p: p.z > rim(p), thickness=-0.005 if lod < 2 else 0.0, dye=0.8)
 	if lod < 2:
 		for sx in (-1, 1):
 			B.box((sx * 0.0555, -0.012, 0.952), (0.004, 0.016, 0.04), "Head", "webbing", rot=(0, math.radians(-sx * 6), 0), bevel=0.001, seg=1)
@@ -572,12 +572,12 @@ def military_arms(B, lod):
 	print("trouser loops eased", lod, n, "hand faces", len(hand))
 	seg = (12, 8, 6)[lod]
 	for sgn, side in ((1, "L"), (-1, "R")):
-		B.ellipsoid((sgn * 0.092, 0.017, 0.832), (0.052, 0.054, 0.054), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.3)
+		B.ellipsoid((sgn * 0.092, 0.017, 0.832), (0.052, 0.054, 0.054), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.7)
 		# upper arm: shoulder cap to elbow; lower arm: elbow to the wrist. The cone's first radius is its low-x end.
 		for x0, x1, ra, rb, bone, cz, cy in ((0.085, 0.245, 0.054, 0.042, "UpperArm.", 0.832, 0.017), (0.236, 0.392, 0.036, 0.030, "LowerArm.", 0.846, 0.019)):
 			a, b = (ra, rb) if sgn > 0 else (rb, ra)
 			c0 = Vector((sgn * (x0 + x1) / 2, cy, cz))
-			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=0.3)
+			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=0.7)
 			# wrap the camo round the sleeve (angle round the arm, length along it) instead of the planar projection
 			col, row = tile("camo")
 			faces = {f for v in vs for f in v.link_faces if all(x in vs for x in f.verts)}
@@ -615,7 +615,7 @@ def body_parts(B, lod):
 		n = B.delete_faces(lambda f: all(v.co.y < -0.07 and 0.585 < v.co.z < 0.715 and abs(v.co.x) < 0.14 for v in f.verts))
 		print("pouch faces removed", lod, n)
 		for x in (-0.096, -0.032, 0.032, 0.096):
-			pouch(B, (x, -0.088, 0.662), (0.058, 0.046, 0.104), "Torso", dye=0.3, lod=lod)
+			pouch(B, (x, -0.088, 0.662), (0.058, 0.046, 0.104), "Torso", dye=0.6, lod=lod)
 
 
 def export(out):
