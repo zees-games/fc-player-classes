@@ -146,7 +146,12 @@ def paint_strip(rng):
 	camf[cam3 < 0.30] = (0.38, 0.36, 0.22)
 	if BODY == "military":
 		tiles.pop("eye")   # unused on this body: the strip is full
+		tiles.pop("lens")   # swat goggles only
 		tiles["camo_f"] = np.clip(camf * (0.88 + 0.24 * rng.random((CELL, CELL)))[:, :, None], 0, 1)
+	if BODY == "swat":
+		tiles.pop("camo")   # military helmet and sleeves only
+	# side markers (armbands, helmet band, back patch): drawn in the side's full colour over this fabric's shading (vertex blue 0)
+	tiles["band"] = stitch_border(fabric(rng, (0.13, 0.13, 0.11), 0.15, 3, 0.3), 6, (0.07, 0.07, 0.06))
 	tiles["glove"] = glove_tile(rng)
 	fc = np.ones((CELL, CELL, 3)) * np.array((0.64, 0.53, 0.47))[None, None, :]
 	fc = fc * (0.94 + 0.12 * noise(rng, CELL, CELL, 20))[:, :, None]
@@ -326,6 +331,35 @@ class Builder:
 				l[self.uv].uv = (u0 + (p[a] - lo[a]) / max(size[a], 1e-6) * du, v0 + (p[b] - lo[b]) / max(size[b], 1e-6) * dv)
 				l[self.col] = (dye, 1.0, 1.0, 1.0)
 
+	def mark(self, vs):
+		"""A side marker: vertex colour pure green (no cloth dye, red 0) so the team shader draws it in the side's full colour."""
+		vs = set(vs)
+		for f in {f for v in vs for f in v.link_faces if all(x in vs for x in f.verts)}:
+			for l in f.loops:
+				l[self.col] = (0.0, 1.0, 0.0, 1.0)
+		return vs
+
+	def ring(self, hc, radii, zfn, width, bone, tname, seg=16, out=1.06):
+		"""A band round a helmet shell (ellipsoid hc, radii): its lower edge at zfn(point), width tall, just outside the shell."""
+		vs = []
+		for i in range(seg):
+			a = 2 * math.pi * i / seg
+			d = Vector((math.sin(a), -math.cos(a), 0.0))
+			for k in (0.0, 1.0):
+				p = hc + Vector((d.x * radii[0], d.y * radii[1], 0.0))
+				z = zfn(p) + k * width
+				f = math.sqrt(max(1.0 - ((z - hc.z) / radii[2]) ** 2, 0.04)) * out
+				vs.append(self.bm.verts.new((hc.x + d.x * radii[0] * f, hc.y + d.y * radii[1] * f, z)))
+		for i in range(seg):
+			j = (i + 1) % seg
+			self.bm.faces.new((vs[2 * i], vs[2 * j], vs[2 * j + 1], vs[2 * i + 1]))
+		self.bm.normal_update()
+		for f in {f for v in vs for f in v.link_faces}:   # outward, for cull_back
+			if (f.calc_center_median() - hc).dot(f.normal) < 0:
+				f.normal_flip()
+		self.part(vs, bone, tname)
+		return self.mark(vs)
+
 	def delete_faces(self, pred):
 		dead = [f for f in self.bm.faces if pred(f)]
 		bmesh.ops.delete(self.bm, geom=dead, context="FACES")
@@ -384,6 +418,8 @@ def swat_head(B, lod):
 		return 1.088 + 0.058 * max(0.0, -t) - 0.018 * max(0.0, t)
 	B.ellipsoid(hc, (0.083, 0.094, 0.082), "Head", "shell", seg + 4, rings + 2,
 		keep=lambda p: p.z > rim(p), thickness=-0.005 if lod < 2 else 0.0)
+	# side marker: a band in the side's full colour round the shell above its rim (the front runs under the NVG mount)
+	B.ring(hc, (0.083, 0.094, 0.082), lambda p: rim(p) + 0.004, 0.018, "Head", "band", (24, 16, 10)[lod])
 	# brim lip and band so the shell edge reads as a helmet
 	if lod < 2:
 		B.ellipsoid(Vector((0, -0.066, 1.146)), (0.06, 0.02, 0.01), "Head", "shell", 12, 5)   # brim lip, rounded
@@ -493,7 +529,7 @@ def ease_dye(B):
 			chest.append(f)
 	print("bare chest faces", len(chest))
 	if chest:
-		B.retex(chest, "camo_f" if BODY == "military" else "cordura", 0.15)   # military: the front wears the same camo and dye as the back
+		B.retex(chest, "camo" if BODY == "military" else "cordura", 0.15)   # military: the front wears the same camo and dye as the back
 	collar = []
 	if BODY == "military":
 		# the kit's upper chest and collar (front, above the chest pass) read as a flat navy patch with torn skin: the uniform's camo
@@ -541,7 +577,7 @@ def ease_dye(B):
 		if pale:
 			back = [f for f in pale if f.normal.y > 0.3]
 			B.retex([f for f in pale if f.normal.y <= 0.3], "olive", 0.15)   # 0.9 and 0.35 read as a blue repaint on the vest in TDM (FC judge, rounds 15-16); the sleeves carry the side
-			B.retex(back, "camo_f", 0.15)   # the back carries the uniform's camo, not a flat olive slab
+			B.retex(back, "camo", 0.15)   # the back carries the uniform's camo at the sleeves' scale (the fine camo_f over the whole back read as a different print: FC judge)
 	skin = set()   # the kit's skin on the head takes no team dye (the red side tinted faces pink: FC judge, TDM)
 	for f in B.bm.faces:
 		if all((B.top_bone(v) or "") == "Head" for v in f.verts):
@@ -592,6 +628,8 @@ def head_mil(B, lod):
 		return 0.975 + 0.015 * max(0.0, -t) - 0.03 * max(0.0, t)
 	B.ellipsoid(hc, (0.064, 0.077, 0.072), "Head", "camo", seg + 4, rings + 2,
 		keep=lambda p: p.z > rim(p), thickness=-0.005 if lod < 2 else 0.0, dye=0.5)
+	# side marker: a band in the side's full colour round the shell above its rim (TDM sides did not read at distance: FC judge)
+	B.ring(hc, (0.064, 0.077, 0.072), lambda p: rim(p) + 0.008, 0.016, "Head", "band", (24, 16, 10)[lod])
 	if lod < 2:
 		for sx in (-1, 1):
 			B.box((sx * 0.0555, -0.012, 0.952), (0.004, 0.016, 0.04), "Head", "webbing", rot=(0, math.radians(-sx * 6), 0), bevel=0.001, seg=1)
@@ -661,6 +699,8 @@ def military_arms(B, lod):
 					ang = 0.5 + (fa + da) / (2 * math.pi)
 					along = (d.x * sgn / (x1 - x0) + 0.5) * 0.9 + 0.05
 					l[B.uv].uv = ((col * CELL + 3 + (0.05 + ang * 0.9) * (CELL - 6)) / B.W, (row * CELL + 3 + along * (CELL - 6)) / B.H)
+		# side marker: an armband in the side's full colour over the upper sleeve, same segments so no sleeve corner pokes through
+		B.mark(B.cyl((sgn * 0.17, 0.017, 0.832), *((0.0515, 0.036) if sgn > 0 else (0.0505, 0.036)), "UpperArm." + side, "band", axis="X", seg=seg, r2=0.0505 if sgn > 0 else 0.0515))
 
 
 def body_parts(B, lod):
@@ -687,6 +727,11 @@ def body_parts(B, lod):
 			B.box((0, -0.1195, 0.945), (0.1, 0.006, 0.03), "Torso", "tan", bevel=0.002, dye=1.0, seg=1)   # team chest patch
 			B.box((0, -0.0985, 0.78), (0.19, 0.03, 0.06), "Torso", "cordura", bevel=0.005, dye=(0.45 if BODY == "military" else 0.04), seg=1)   # cummerbund (swat: near-black, not the side colour)
 			B.box((0, -0.115, 0.78), (0.04, 0.006, 0.05), "Torso", "metal", bevel=0.002, seg=1)   # buckle
+		# side markers in the side's full colour: an armband on each upper arm (over the kit's arm, about 0.05 round) and a back patch
+		for sx, side in ((1, "L"), (-1, "R")):
+			B.mark(B.cyl((sx * 0.235, 0.037, 0.917), 0.057, 0.036, "UpperArm." + side, "band", axis="X", seg=(12, 10, 8)[lod]))
+		if lod < 2:
+			B.mark(B.box((0, 0.1515, 0.95), (0.11, 0.004, 0.05), "Torso", "band", bevel=0.002, seg=1))
 	else:
 		# military: the four front mag pouches are a few pixels of smear; rebuild them on the clean tiles
 		n = B.delete_faces(lambda f: all(v.co.y < -0.07 and 0.585 < v.co.z < 0.715 and abs(v.co.x) < 0.14 for v in f.verts))
@@ -698,6 +743,8 @@ def body_parts(B, lod):
 				B.box((sx * 0.014, y0, 0.935), (0.008, 0.003, 0.05), "Torso", "skin", rot=(0, math.radians(sx * 22), 0), bevel=0.0005, seg=1)
 		for x in (-0.096, -0.032, 0.032, 0.096):
 			pouch(B, (x, -0.088, 0.662), (0.058, 0.046, 0.104), "Torso", "flap", "camo_f", dye=0.2, lod=lod)
+		if lod < 2:   # side marker in the side's full colour on the upper back (the armbands are in military_arms, the helmet band in head_mil)
+			B.mark(B.box((0, 0.0965, 0.81), (0.1, 0.006, 0.05), "Torso", "band", bevel=0.002, seg=1))
 
 
 def export(out):

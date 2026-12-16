@@ -8,7 +8,7 @@ How a class body goes from a source model to the CDN. The source models are priv
 | Re-rig onto the kit skeleton, one GLB with meshes `LOD0`..`LOD2` | `blender -b --factory-startup --python tools/avatar_prep/kit_rig.py -- <kit body.glb> <out> <name> tools/avatar_prep/<name>.json` | `<out>/<name>_kit.glb`, `<out>/<name>_kit.webp.glb` |
 | Render the LOD lineup for review | `blender -b --python tools/avatar_prep/render.py -- <out> <name> <png prefix>` | `<prefix>_tex.png`, `<prefix>_gib.png` |
 
-`docs/img/*_lods.jpg` are crops of the `_tex.png` renders. Re-shoot them whenever a body changes.
+`docs/img/*_lods.jpg` are three panels from `tools/doc_shots.py` (full body, head, back). Re-shoot them whenever a body changes.
 
 ## 2. Stage, pin, publish
 
@@ -27,4 +27,4 @@ FC looks up each team body by file name, `<body_id>.glb`, in its team-body folde
 
 ## 4. Fix the parts of a finished body
 
-`tools/fix_parts.py` post-processes a finished kit GLB when the private source model is not at hand: `blender -b --factory-startup --python tools/fix_parts.py -- <swat|military> <kit body.glb> <out dir>`. It grows the atlas by a painted 256-row tile strip (old UVs rescaled, old pixels kept), replaces the torn SWAT head shards with a hood, a fitted helmet, NVG and ear cups, rebuilds the SWAT chest pouches and the military front pouches, puts both bodies in dark coyote gloves (a tan glove read as a gold object at the hip), gives the military body a smaller head on a neck, a camo collar and side-dyed sleeves, lifts the SWAT carrier off near-black, eases the side dye off the SWAT waist, and writes the JPEG and WebP GLBs for `stage`. Then `stage`, `pin`, `check --files`, `publish.sh` as in section 2.
+`tools/fix_parts.py` post-processes a finished kit GLB when the private source model is not at hand: `blender -b --factory-startup --python tools/fix_parts.py -- <swat|military> <kit body.glb> <out dir>`. It grows the atlas by a painted 256-row tile strip (old UVs rescaled, old pixels kept), replaces the torn SWAT head shards with a hood, a fitted helmet, NVG and ear cups, rebuilds the SWAT chest pouches and the military front pouches, puts both bodies in dark coyote gloves (a tan glove read as a gold object at the hip), gives the military body a smaller head on a neck, a camo collar, side-dyed sleeves and a large-scale camo back, adds side markers (armbands, a helmet band and a back patch whose vertex colour is pure green, drawn in the side's full colour by gs-player-char's team shader), lifts the SWAT carrier off near-black, eases the side dye off the SWAT waist, and writes the JPEG and WebP GLBs for `stage`. Then `stage`, `pin`, `check --files`, `publish.sh` as in section 2.
