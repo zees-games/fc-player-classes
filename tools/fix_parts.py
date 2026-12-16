@@ -486,6 +486,15 @@ def ease_dye(B):
 			if int(x) % B.W // 128 >= 4 and 8 <= int(y) % B.H // 64 <= 15 and 0.5 < f.calc_center_median().z < 0.95:
 				pale.append(f)
 		print("vest back faces", len(pale))
+		# the kit's carrier island (tan webbing with black slots) reads as a white ribcage: all of it goes on the olive tile
+		for f in B.bm.faces:
+			if f in chest or f in pale:
+				continue
+			x, y = B.uv_px(f)
+			x, y = int(x) % B.W, int(y) % B.H
+			if 630 <= x <= 880 and 1280 - 1018 <= y <= 1280 - 512 and y >= STRIP:
+				pale.append(f)
+		print("vest island faces", len(pale))
 		if pale:
 			B.retex(pale, "olive", 0.3)
 	for f in B.bm.faces:
@@ -493,7 +502,7 @@ def ease_dye(B):
 			bone = B.top_bone(l.vert) or ""
 			if f in chest:
 				continue
-			k = (0.3 if BODY == "swat" else 0.55) if bone == "Torso" else 0.3 if bone.startswith(("Foot", "Toe")) else 1.0
+			k = (0.3 if BODY == "swat" else 0.8) if bone == "Torso" else 0.3 if bone.startswith(("Foot", "Toe")) else 1.0
 			if k < 1.0:
 				c = l[B.col]
 				l[B.col] = (c[0] * k, c[1], c[2], c[3])
@@ -544,17 +553,17 @@ def military_arms(B, lod):
 		for l in f.loops:
 			if B.top_bone(l.vert) in legs:
 				c = l[B.col]
-				l[B.col] = (c[0] * 0.8, c[1], c[2], c[3])
+				l[B.col] = (c[0] * 0.6, c[1], c[2], c[3])
 				n += 1
 	print("trouser loops eased", lod, n, "hand faces", len(hand))
 	seg = (12, 8, 6)[lod]
 	for sgn, side in ((1, "L"), (-1, "R")):
-		B.ellipsoid((sgn * 0.092, 0.017, 0.832), (0.052, 0.054, 0.054), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.15)
+		B.ellipsoid((sgn * 0.092, 0.017, 0.832), (0.052, 0.054, 0.054), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.3)
 		# upper arm: shoulder cap to elbow; lower arm: elbow to the wrist. The cone's first radius is its low-x end.
 		for x0, x1, ra, rb, bone, cz, cy in ((0.085, 0.245, 0.054, 0.042, "UpperArm.", 0.832, 0.017), (0.236, 0.392, 0.036, 0.030, "LowerArm.", 0.846, 0.019)):
 			a, b = (ra, rb) if sgn > 0 else (rb, ra)
 			c0 = Vector((sgn * (x0 + x1) / 2, cy, cz))
-			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=0.15)
+			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=0.3)
 			# wrap the camo round the sleeve (angle round the arm, length along it) instead of the planar projection
 			col, row = tile("camo")
 			faces = {f for v in vs for f in v.link_faces if all(x in vs for x in f.verts)}
