@@ -496,7 +496,9 @@ def ease_dye(B):
 				pale.append(f)
 		print("vest island faces", len(pale))
 		if pale:
-			B.retex(pale, "olive", 0.3)
+			back = [f for f in pale if f.normal.y > 0.3]
+			B.retex([f for f in pale if f.normal.y <= 0.3], "olive", 0.3)
+			B.retex(back, "camo", 0.3)   # the back carries the uniform's camo, not a flat olive slab
 	for f in B.bm.faces:
 		for l in f.loops:
 			bone = B.top_bone(l.vert) or ""
@@ -601,7 +603,7 @@ def body_parts(B, lod):
 		n = B.delete_faces(lambda f: all(v.co.y < -0.07 and 0.585 < v.co.z < 0.715 and abs(v.co.x) < 0.14 for v in f.verts))
 		print("pouch faces removed", lod, n)
 		for x in (-0.096, -0.032, 0.032, 0.096):
-			pouch(B, (x, -0.088, 0.662), (0.058, 0.046, 0.104), "Torso", dye=1.0, lod=lod)
+			pouch(B, (x, -0.088, 0.662), (0.058, 0.046, 0.104), "Torso", dye=0.3, lod=lod)
 
 
 def export(out):
