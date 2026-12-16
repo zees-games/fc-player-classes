@@ -66,23 +66,23 @@ def stitch_border(img, inset, col, dash=5):
 
 
 def glove_tile(rng):
-	"""Tan tactical glove, back of the hand upward in the tile: knuckle pads, finger seams, stitching, a cuff band and a velcro strap."""
-	g = fabric(rng, (0.46, 0.38, 0.25), 0.15, 3, 0.3)
+	"""Dark coyote tactical glove (a tan one read as a gold object held at the hip: FC judge), back of the hand upward in the tile: knuckle pads, finger seams, stitching, a cuff band and a velcro strap."""
+	g = fabric(rng, (0.2, 0.175, 0.135), 0.15, 3, 0.3)
 	yy, xx = np.mgrid[0:CELL, 0:CELL]
 	for k in range(4):                                  # four knuckle pads, dark rubber with a highlight
 		cx = 22 + k * 28
 		d = np.hypot((xx - cx) / 12.0, (yy - 92) / 9.0)
 		g[d < 1.0] = np.array((0.17, 0.14, 0.11)) * (1.25 - 0.4 * d[d < 1.0])[:, None]
-		g[(d > 0.95) & (d < 1.2)] = (0.3, 0.22, 0.12)
+		g[(d > 0.95) & (d < 1.2)] = (0.24, 0.2, 0.15)
 	for k in range(1, 4):                                # finger seams
 		g[40:78, k * 28 + 8:k * 28 + 10] *= 0.45
 	g[70:76, :] = g[70:76, :] * 0.5                      # finger/palm seam
-	g[28:44, :] = np.array((0.30, 0.24, 0.15)) * (0.85 + 0.3 * noise(rng, 16, CELL, 4))[:, :, None]   # cuff band
+	g[28:44, :] = np.array((0.15, 0.135, 0.11)) * (0.85 + 0.3 * noise(rng, 16, CELL, 4))[:, :, None]   # cuff band
 	g[44:56, 30:98] = (0.12, 0.12, 0.1)                  # velcro strap
 	for x in range(0, CELL, 6):                          # stitching
-		g[26:27, x:x + 3] = (0.85, 0.78, 0.6)
-		g[44:45, x:x + 3] = (0.85, 0.78, 0.6)
-		g[110:111, x:x + 3] = (0.85, 0.78, 0.6)
+		g[26:27, x:x + 3] = (0.36, 0.33, 0.27)
+		g[44:45, x:x + 3] = (0.36, 0.33, 0.27)
+		g[110:111, x:x + 3] = (0.36, 0.33, 0.27)
 	return np.clip(g, 0, 1)
 
 
@@ -93,15 +93,17 @@ def paint_strip(rng):
 	tiles["hood"] = fabric(rng, (0.11, 0.11, 0.12), 0.25, 3, 0.4)
 	skin = np.array((0.74, 0.55, 0.44))[None, None, :] * (0.94 + 0.12 * noise(rng, CELL, CELL, 24))[:, :, None]
 	tiles["skin"] = np.clip(skin, 0, 1)
-	h = np.array((0.095, 0.1, 0.085))[None, None, :] * (0.85 + 0.3 * noise(rng, CELL, CELL, 6))[:, :, None]
+	h = np.array((0.15, 0.16, 0.135))[None, None, :] * (0.85 + 0.3 * noise(rng, CELL, CELL, 6))[:, :, None]
 	h = h * (0.9 + 0.2 * rng.random((CELL, CELL)))[:, :, None]
 	tiles["shell"] = np.clip(h, 0, 1)
 	m = np.array((0.11, 0.11, 0.12))[None, None, :] * (0.8 + 0.4 * noise(rng, CELL, CELL, 5))[:, :, None]
 	tiles["metal"] = np.clip(m, 0, 1)
-	cord = fabric(rng, (0.165, 0.17, 0.15), 0.3, 4, 0.22)
+	cord = fabric(rng, (0.25, 0.26, 0.22), 0.3, 4, 0.22)   # ranger grey-green: a near-black carrier lost its detail in shade (FC judge)
 	for yy_ in range(10, CELL, 21):   # MOLLE webbing rows, so the vest reads as a carrier and not as stripes
-		cord[yy_:yy_ + 3, :] *= 0.55
-		cord[yy_ + 3:yy_ + 4, :] *= 1.25
+		cord[yy_:yy_ + 3, :] *= 0.45
+		cord[yy_ + 3:yy_ + 4, :] *= 1.4
+		for xx_ in range(6, CELL, 16):   # the slots between the tacks
+			cord[yy_:yy_ + 3, xx_:xx_ + 2] *= 1.6
 	tiles["cordura"] = np.clip(cord, 0, 1)
 	pouch = fabric(rng, (0.30, 0.31, 0.19), 0.18, 3, 0.35)
 	tiles["olive"] = pouch
@@ -126,9 +128,9 @@ def paint_strip(rng):
 	lens[r < 38] = (0.2, 0.75, 0.3)
 	tiles["lens"] = lens
 	tiles["flap"] = stitch_border(fabric(rng, (0.27, 0.28, 0.17), 0.2, 3, 0.35), 8, (0.13, 0.13, 0.08))
-	tiles["cflap"] = stitch_border(fabric(rng, (0.15, 0.155, 0.14), 0.2, 2, 0.5), 8, (0.17, 0.17, 0.16))
+	tiles["cflap"] = stitch_border(fabric(rng, (0.22, 0.225, 0.2), 0.2, 2, 0.5), 8, (0.3, 0.3, 0.27))
 	tiles["tan"] = fabric(rng, (0.42, 0.34, 0.22), 0.15, 3, 0.35)
-	tiles["plate"] = np.clip(np.array((0.19, 0.2, 0.19))[None, None, :] * (0.8 + 0.4 * noise(rng, CELL, CELL, 8))[:, :, None], 0, 1)
+	tiles["plate"] = np.clip(np.array((0.26, 0.27, 0.25))[None, None, :] * (0.8 + 0.4 * noise(rng, CELL, CELL, 8))[:, :, None], 0, 1)
 	cam = noise(rng, CELL, CELL, 14)
 	cam2 = noise(rng, CELL, CELL, 30)
 	camo = np.ones((CELL, CELL, 3)) * np.array((0.20, 0.25, 0.12))
@@ -179,7 +181,7 @@ def grow_atlas(me_list, mat):
 		warm = (r_ - g_ > 0.035) & (g_ - b_ > 0.015) & (r_ < 0.75)
 		w = px[..., :3][warm]
 		med = np.median(w, axis=0)
-		lift = np.clip(med * 1.5 + (w - med) * 2.2 + 0.01, 0, 1)
+		lift = np.clip((med * 1.35 + (w - med) * 2.2 + 0.01) * np.array((0.95, 0.96, 0.88)), 0, 1)   # less lift and less blue: the face read pink (FC judge)
 		lum = lift.mean(axis=1, keepdims=True)
 		px[..., :3][warm] = np.clip(lum + (lift - lum) * 0.35, 0, 1)   # desaturated: skin, not orange   # keep the kit's own shading, stretched: not a flat orange
 	rng = np.random.default_rng(7)
@@ -492,6 +494,24 @@ def ease_dye(B):
 	print("bare chest faces", len(chest))
 	if chest:
 		B.retex(chest, "camo_f" if BODY == "military" else "cordura", 0.4 if BODY == "military" else 0.15)   # military: the front wears the same camo and dye as the back
+	collar = []
+	if BODY == "military":
+		# the kit's upper chest and collar (front, above the chest pass) read as a flat navy patch with torn skin: the uniform's camo
+		for f in B.bm.faces:
+			if f in chest or (B.top_bone(f.verts[0]) or "") != "Torso":
+				continue
+			c = f.calc_center_median()
+			x, y = B.uv_px(f)
+			x, y = int(x) % B.W, int(y) % B.H
+			r, g, b = arr[y, x, :3]
+			front = f.normal.y < -0.2 and abs(c.x) < 0.1
+			bare = r - g > 0.03 and g - b > 0.01 and abs(c.x) < 0.17   # the kit's bare shoulders round the collar
+			if 0.85 <= c.z <= 0.97 and (front or bare) and not (630 <= x <= 880 and 262 <= y <= 768):
+				collar.append(f)
+		print("collar faces", len(collar))
+		if collar:
+			B.retex(collar, "camo_f", 0.3)
+	chest = chest + collar
 	if BODY == "military":   # the kit's vest panels (back above all) are near white under game light: put them on the olive tile
 		pale = []
 		for f in B.bm.faces:
@@ -539,7 +559,7 @@ def ease_dye(B):
 				c = l[B.col]
 				l[B.col] = (0.0, c[1], c[2], c[3])
 				continue
-			k = (0.3 if BODY == "swat" else 0.5) if bone == "Torso" else (0.3 if BODY == "swat" else 0.55) if bone.startswith(("Foot", "Toe")) else 0.0 if (BODY == "military" and bone == "Head" and f.calc_center_median().z < 0.97) else 1.0
+			k = (0.3 if BODY == "swat" else 0.5) if bone == "Torso" else 0.25 if (BODY == "swat" and bone in ("Abdomen", "Hips")) else (0.3 if BODY == "swat" else 0.55) if bone.startswith(("Foot", "Toe")) else 0.0 if (BODY == "military" and bone == "Head" and f.calc_center_median().z < 0.97) else 1.0
 			if k < 1.0:
 				c = l[B.col]
 				l[B.col] = (c[0] * k, c[1], c[2], c[3])
@@ -575,10 +595,33 @@ def head_mil(B, lod):
 	if lod < 2:
 		for sx in (-1, 1):
 			B.box((sx * 0.0555, -0.012, 0.952), (0.004, 0.016, 0.04), "Head", "webbing", rot=(0, math.radians(-sx * 6), 0), bevel=0.001, seg=1)
+	# the head was about 1/6.8 of the body and sat on the shoulders (FC judge): smaller and lifted onto a neck, the bottom ring stays on the collar
+	piv = Vector((0.0, -0.015, 0.905))
+	moved = 0
+	for v in B.bm.verts:
+		if (B.top_bone(v) or "") != "Head":
+			continue
+		t = min(max((v.co.z - 0.894) / (0.915 - 0.894), 0.0), 1.0)
+		t = t * t * (3 - 2 * t)
+		s_ = 1.0 + (0.88 - 1.0) * t
+		v.co = piv + (v.co - piv) * s_ + Vector((0, 0, 0.02 * t))
+		moved += 1
+	print("head verts scaled", lod, moved)
+	# a neck under the lifted head, drawn in the face's own skin (the strip's skin tile is much lighter than this kit's face)
+	jaw = [l[B.uv].uv.copy() for f in B.bm.faces if (B.top_bone(f.verts[0]) or "") == "Head" and warm(f)
+		and f.calc_center_median().z < 0.95 and f.normal.y < -0.3 for l in f.loops]
+	neck = B.cyl((0.0, -0.01, 0.914), 0.031, 0.044, "Neck" if "Neck" in B.vg else "Head", "skin", axis="Z", seg=(12, 10, 8)[lod])
+	if jaw:
+		jaw.sort(key=lambda u: (u.x, u.y))
+		uv0 = jaw[len(jaw) // 2]
+		for f in {f for v in neck for f in v.link_faces}:
+			for l in f.loops:
+				l[B.uv].uv = uv0
+	print("neck jaw uvs", lod, len(jaw))
 
 
 def military_arms(B, lod):
-	"""Long camo sleeves on both arms (the kit's body had bare arms, the first-person arms wear sleeves), tan gloves on the hands,
+	"""Long camo sleeves on both arms (the kit's body had bare arms, the first-person arms wear sleeves), dark coyote gloves on the hands,
 	and the team dye eased off the trousers so the camo stays readable under the side's colour."""
 	fingers = ("Pinky", "Middle", "Index", "Thumb")
 	hand = [f for f in B.bm.faces if any((B.top_bone(v) or "").startswith(fingers) for v in f.verts)
@@ -599,12 +642,12 @@ def military_arms(B, lod):
 	print("trouser loops eased", lod, n, "hand faces", len(hand))
 	seg = (12, 8, 6)[lod]
 	for sgn, side in ((1, "L"), (-1, "R")):
-		B.ellipsoid((sgn * 0.092, 0.017, 0.832), (0.052, 0.054, 0.054), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.18)
+		B.ellipsoid((sgn * 0.092, 0.017, 0.832), (0.052, 0.054, 0.054), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.45)
 		# upper arm: shoulder cap to elbow; lower arm: elbow to the wrist. The cone's first radius is its low-x end.
 		for x0, x1, ra, rb, bone, cz, cy in ((0.085, 0.245, 0.054, 0.042, "UpperArm.", 0.832, 0.017), (0.236, 0.392, 0.036, 0.030, "LowerArm.", 0.846, 0.019)):
 			a, b = (ra, rb) if sgn > 0 else (rb, ra)
 			c0 = Vector((sgn * (x0 + x1) / 2, cy, cz))
-			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=0.18)
+			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=0.45)   # sleeves carry the side colour: TDM sides did not read from afar (FC judge)
 			# wrap the camo round the sleeve (angle round the arm, length along it) instead of the planar projection
 			col, row = tile("camo")
 			faces = {f for v in vs for f in v.link_faces if all(x in vs for x in f.verts)}
