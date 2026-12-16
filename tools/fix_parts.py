@@ -112,6 +112,12 @@ def paint_strip(rng):
 	eye[r < 28] = (0.16, 0.30, 0.42) if BODY == "swat" else (0.30, 0.18, 0.1)
 	eye[r < 14] = (0.01, 0.01, 0.01)
 	eye[(r < 8) & (xx < CELL / 2 - 4) & (yy < CELL / 2 - 4)] = (0.9, 0.9, 0.9)
+	if BODY == "swat":   # the eye tile is unused on SWAT: it becomes the smoked visor of the goggles
+		g = np.clip((yy / CELL) * 0.6 + 0.2, 0, 1)
+		eye = np.stack([0.03 + 0.05 * g, 0.045 + 0.07 * g, 0.07 + 0.11 * g], axis=2)
+		glare = np.clip(1.0 - np.abs((xx + yy * 0.7) - 70) / 9.0, 0, 1)[:, :, None] * np.array((0.45, 0.5, 0.55))
+		glare += np.clip(1.0 - np.abs((xx + yy * 0.7) - 108) / 4.0, 0, 1)[:, :, None] * np.array((0.2, 0.22, 0.25))
+		eye = np.clip(eye + glare + 0.02 * rng.random((CELL, CELL))[:, :, None], 0, 1)
 	tiles["eye"] = eye
 	web = fabric(rng, (0.2, 0.19, 0.13), 0.1, 2, 0.5)
 	tiles["webbing"] = web
@@ -122,7 +128,7 @@ def paint_strip(rng):
 	tiles["flap"] = stitch_border(fabric(rng, (0.27, 0.28, 0.17), 0.2, 3, 0.35), 8, (0.13, 0.13, 0.08))
 	tiles["cflap"] = stitch_border(fabric(rng, (0.09, 0.095, 0.085), 0.2, 2, 0.5), 8, (0.17, 0.17, 0.16))
 	tiles["tan"] = fabric(rng, (0.42, 0.34, 0.22), 0.15, 3, 0.35)
-	tiles["plate"] = np.clip(np.array((0.11, 0.115, 0.115))[None, None, :] * (0.85 + 0.3 * noise(rng, CELL, CELL, 8))[:, :, None], 0, 1)
+	tiles["plate"] = np.clip(np.array((0.19, 0.2, 0.19))[None, None, :] * (0.8 + 0.4 * noise(rng, CELL, CELL, 8))[:, :, None], 0, 1)
 	cam = noise(rng, CELL, CELL, 14)
 	cam2 = noise(rng, CELL, CELL, 30)
 	camo = np.ones((CELL, CELL, 3)) * np.array((0.20, 0.25, 0.12))
@@ -340,6 +346,18 @@ def swat_head(B, lod):
 		B.box((sx * 0.0245, -0.0285, 1.1195), (0.026, 0.008, 0.007), "Head", "skin", rot=(0, math.radians(sx * 8), 0), bevel=0.002, seg=1)   # brow ridge
 	if lod < 2:
 		B.box((0, -0.0335, 1.083), (0.014, 0.014, 0.036), "Head", "skin", rot=(math.radians(-15), 0, 0), bevel=0.003, seg=1)   # nose
+	# balaclava over the nose and mouth (the skin stays on the eye band), a nose bridge under it, a vent and goggles
+	B.ellipsoid(c + Vector((0, -0.004, 0)), (0.0675, 0.0585, 0.097), "Head", "hood", seg + 2, rings + 2,
+		keep=lambda p: p.z < 1.071 and p.y < c.y - 0.006)
+	if lod < 2:
+		B.box((0, -0.0375, 1.075), (0.018, 0.016, 0.034), "Head", "hood", rot=(math.radians(-20), 0, 0), bevel=0.004, seg=1)   # nose
+		B.box((0, -0.047, 1.036), (0.04, 0.012, 0.02), "Head", "metal", bevel=0.003, seg=1)   # mouth vent
+		B.box((0, -0.043, 1.0), (0.062, 0.02, 0.026), "Head", "hood", bevel=0.006, seg=1)   # chin
+	gz = 1.101
+	B.box((0, -0.0425, gz), (0.122, 0.026, 0.03), "Head", "eye", bevel=0.007, seg=2 if lod == 0 else 1)   # goggle lens
+	if lod < 2:
+		B.box((0, -0.0455, gz), (0.128, 0.012, 0.036), "Head", "metal", bevel=0.004, seg=1)   # frame
+		B.box((0, 0.03, gz), (0.15, 0.02, 0.012), "Head", "webbing", bevel=0.002, seg=1)   # strap
 	hc = Vector((0, 0.022, 1.118))
 
 	def rim(p):
@@ -557,12 +575,18 @@ def body_parts(B, lod):
 		# chest rig: three mag pouches with flaps and a webbing strap on the plate carrier
 		for i, x in enumerate((-0.058, 0.0, 0.058)):
 			pouch(B, (x, -0.108, 0.862), (0.05, 0.026, 0.066), "Torso", "cflap", "cordura", lod=lod)
-		B.box((0, -0.102, 0.872), (0.21, 0.02, 0.2), "Torso", "cordura", bevel=0.006, dye=0.3, seg=2 if lod == 0 else 1)   # plate carrier front
+		B.box((0, -0.102, 0.872), (0.21, 0.02, 0.2), "Torso", "cordura", bevel=0.006, dye=0.08, seg=2 if lod == 0 else 1)   # plate carrier front
+		B.box((0, -0.1135, 0.9), (0.16, 0.006, 0.13), "Torso", "plate", bevel=0.004, seg=1)   # ceramic plate insert
 		if lod < 2:
 			for sx in (-1, 1):
 				B.box((sx * 0.07, -0.01, 0.985), (0.05, 0.13, 0.014), "Torso", "cordura", bevel=0.003, dye=0.3, seg=1)   # shoulder straps
-		if lod < 2:
+				B.box((sx * 0.075, -0.012, 0.995), (0.06, 0.1, 0.014), "Torso", "tan", bevel=0.004, dye=1.0, seg=1)   # team shoulder pads
+				B.box((sx * 0.1, -0.075, 0.87), (0.026, 0.045, 0.17), "Torso", "cordura", bevel=0.004, dye=0.08, seg=1)   # side plate pocket
+				pouch(B, (sx * 0.112, -0.03, 0.8), (0.03, 0.06, 0.09), "Torso", "cflap", "cordura", lod=lod)   # hip utility pouch
 			B.box((0, -0.116, 0.826), (0.19, 0.008, 0.012), "Torso", "webbing", bevel=0.001, seg=1)
+			B.box((0, -0.1195, 0.945), (0.1, 0.006, 0.03), "Torso", "tan", bevel=0.002, dye=1.0, seg=1)   # team chest patch
+			B.box((0, -0.0985, 0.78), (0.19, 0.03, 0.06), "Torso", "cordura", bevel=0.005, dye=0.08, seg=1)   # cummerbund
+			B.box((0, -0.115, 0.78), (0.04, 0.006, 0.05), "Torso", "metal", bevel=0.002, seg=1)   # buckle
 	else:
 		# military: the four front mag pouches are a few pixels of smear; rebuild them on the clean tiles
 		n = B.delete_faces(lambda f: all(v.co.y < -0.07 and 0.585 < v.co.z < 0.715 and abs(v.co.x) < 0.14 for v in f.verts))
