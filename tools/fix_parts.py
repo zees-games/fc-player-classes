@@ -461,6 +461,13 @@ def ease_dye(B):
 			if (r + g + b) / 3 > 0.5 and abs(r - b) < 0.2 and int(y) % B.H >= STRIP:
 				pale.append(f)
 		print("pale vest faces", len(pale))
+		for f in B.bm.faces:
+			if f in chest or f in pale or f.normal.y < 0.3 or (B.top_bone(f.verts[0]) or "") not in ("Torso", "Abdomen"):
+				continue
+			x, y = B.uv_px(f)
+			if int(x) % B.W // 128 >= 4 and 8 <= int(y) % B.H // 64 <= 15 and 0.5 < f.calc_center_median().z < 0.95:
+				pale.append(f)
+		print("vest back faces", len(pale))
 		if pale:
 			B.retex(pale, "olive", 0.3)
 	for f in B.bm.faces:
