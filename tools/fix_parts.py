@@ -493,7 +493,7 @@ def ease_dye(B):
 			chest.append(f)
 	print("bare chest faces", len(chest))
 	if chest:
-		B.retex(chest, "camo_f" if BODY == "military" else "cordura", 0.4 if BODY == "military" else 0.15)   # military: the front wears the same camo and dye as the back
+		B.retex(chest, "camo_f" if BODY == "military" else "cordura", 0.3 if BODY == "military" else 0.15)   # military: the front wears the same camo and dye as the back
 	collar = []
 	if BODY == "military":
 		# the kit's upper chest and collar (front, above the chest pass) read as a flat navy patch with torn skin: the uniform's camo
@@ -540,8 +540,8 @@ def ease_dye(B):
 		print("vest island faces", len(pale))
 		if pale:
 			back = [f for f in pale if f.normal.y > 0.3]
-			B.retex([f for f in pale if f.normal.y <= 0.3], "olive", 0.9)
-			B.retex(back, "camo_f", 0.9)   # the back carries the uniform's camo, not a flat olive slab
+			B.retex([f for f in pale if f.normal.y <= 0.3], "olive", 0.35)   # 0.9 read as a saturated blue repaint in TDM (FC judge); the sleeves carry the side
+			B.retex(back, "camo_f", 0.35)   # the back carries the uniform's camo, not a flat olive slab
 	skin = set()   # the kit's skin on the head takes no team dye (the red side tinted faces pink: FC judge, TDM)
 	for f in B.bm.faces:
 		if all((B.top_bone(v) or "") == "Head" for v in f.verts):
@@ -559,7 +559,7 @@ def ease_dye(B):
 				c = l[B.col]
 				l[B.col] = (0.0, c[1], c[2], c[3])
 				continue
-			k = (0.3 if BODY == "swat" else 0.5) if bone == "Torso" else 0.25 if (BODY == "swat" and bone in ("Abdomen", "Hips")) else (0.3 if BODY == "swat" else 0.55) if bone.startswith(("Foot", "Toe")) else 0.0 if (BODY == "military" and bone == "Head" and f.calc_center_median().z < 0.97) else 1.0
+			k = (0.3 if BODY == "swat" else 0.5) if bone == "Torso" else 0.1 if (BODY == "swat" and bone in ("Abdomen", "Hips")) else (0.3 if BODY == "swat" else 0.55) if bone.startswith(("Foot", "Toe")) else 0.0 if (BODY == "military" and bone == "Head" and f.calc_center_median().z < 0.97) else 1.0
 			if k < 1.0:
 				c = l[B.col]
 				l[B.col] = (c[0] * k, c[1], c[2], c[3])
