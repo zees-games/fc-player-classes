@@ -451,6 +451,18 @@ def ease_dye(B):
 	print("bare chest faces", len(chest))
 	if chest:
 		B.retex(chest, "cordura", 0.45)
+	if BODY == "military":   # the kit's vest panels (back above all) are near white under game light: put them on the olive tile
+		pale = []
+		for f in B.bm.faces:
+			if f in chest or (B.top_bone(f.verts[0]) or "") != "Torso":
+				continue
+			x, y = B.uv_px(f)
+			r, g, b = arr[int(y) % B.H, int(x) % B.W, :3]
+			if (r + g + b) / 3 > 0.5 and abs(r - b) < 0.2 and int(y) % B.H >= STRIP:
+				pale.append(f)
+		print("pale vest faces", len(pale))
+		if pale:
+			B.retex(pale, "olive", 0.3)
 	for f in B.bm.faces:
 		for l in f.loops:
 			bone = B.top_bone(l.vert) or ""
