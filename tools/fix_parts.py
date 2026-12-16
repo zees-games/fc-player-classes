@@ -65,6 +65,27 @@ def stitch_border(img, inset, col, dash=5):
 	return img
 
 
+def glove_tile(rng):
+	"""Tan tactical glove, back of the hand upward in the tile: knuckle pads, finger seams, stitching, a cuff band and a velcro strap."""
+	g = fabric(rng, (0.62, 0.48, 0.28), 0.15, 3, 0.3)
+	yy, xx = np.mgrid[0:CELL, 0:CELL]
+	for k in range(4):                                  # four knuckle pads, dark rubber with a highlight
+		cx = 22 + k * 28
+		d = np.hypot((xx - cx) / 12.0, (yy - 92) / 9.0)
+		g[d < 1.0] = np.array((0.17, 0.14, 0.11)) * (1.25 - 0.4 * d[d < 1.0])[:, None]
+		g[(d > 0.95) & (d < 1.2)] = (0.3, 0.22, 0.12)
+	for k in range(1, 4):                                # finger seams
+		g[40:78, k * 28 + 8:k * 28 + 10] *= 0.45
+	g[70:76, :] = g[70:76, :] * 0.5                      # finger/palm seam
+	g[28:44, :] = np.array((0.30, 0.24, 0.15)) * (0.85 + 0.3 * noise(rng, 16, CELL, 4))[:, :, None]   # cuff band
+	g[44:56, 30:98] = (0.12, 0.12, 0.1)                  # velcro strap
+	for x in range(0, CELL, 6):                          # stitching
+		g[26:27, x:x + 3] = (0.85, 0.78, 0.6)
+		g[44:45, x:x + 3] = (0.85, 0.78, 0.6)
+		g[110:111, x:x + 3] = (0.85, 0.78, 0.6)
+	return np.clip(g, 0, 1)
+
+
 def paint_strip(rng):
 	"""The strip's tiles, as float RGB rows bottom-up in (STRIP, 1024, 3)."""
 	strip = np.zeros((STRIP, 1024, 3), dtype=np.float32)
@@ -77,7 +98,11 @@ def paint_strip(rng):
 	tiles["shell"] = np.clip(h, 0, 1)
 	m = np.array((0.11, 0.11, 0.12))[None, None, :] * (0.8 + 0.4 * noise(rng, CELL, CELL, 5))[:, :, None]
 	tiles["metal"] = np.clip(m, 0, 1)
-	tiles["cordura"] = fabric(rng, (0.075, 0.078, 0.07), 0.2, 2, 0.5)
+	cord = fabric(rng, (0.09, 0.092, 0.082), 0.3, 4, 0.22)
+	for yy_ in range(10, CELL, 21):   # MOLLE webbing rows, so the vest reads as a carrier and not as stripes
+		cord[yy_:yy_ + 3, :] *= 0.55
+		cord[yy_ + 3:yy_ + 4, :] *= 1.25
+	tiles["cordura"] = np.clip(cord, 0, 1)
 	pouch = fabric(rng, (0.30, 0.31, 0.19), 0.18, 3, 0.35)
 	tiles["olive"] = pouch
 	eye = np.ones((CELL, CELL, 3)) * np.array((0.88, 0.86, 0.84))
@@ -106,7 +131,21 @@ def paint_strip(rng):
 	camo[cam < 0.30] = (0.38, 0.36, 0.22)
 	camo = camo * (0.88 + 0.24 * rng.random((CELL, CELL)))[:, :, None]
 	tiles["camo"] = np.clip(camo, 0, 1)
-	tiles["glove"] = fabric(rng, (0.78, 0.62, 0.38), 0.12, 3, 0.15)
+	tiles["glove"] = glove_tile(rng)
+	fc = np.ones((CELL, CELL, 3)) * np.array((0.70, 0.52, 0.41))[None, None, :]
+	fc = fc * (0.94 + 0.12 * noise(rng, CELL, CELL, 20))[:, :, None]
+	fy_, fx_ = np.mgrid[0:CELL, 0:CELL]
+	def blob(cx, cy, rx, ry, col, k):
+		m = np.clip(1.0 - np.hypot((fx_ - cx) / rx, (fy_ - cy) / ry), 0, 1)[:, :, None] * k
+		return col, m
+	for cx, cy, rx, ry, col, k in ((38, 82, 18, 5, (0.22, 0.12, 0.09), 0.9), (90, 82, 18, 5, (0.22, 0.12, 0.09), 0.9),  # brows
+			(38, 70, 9, 7, (0.95, 0.9, 0.85), 0.8), (90, 70, 9, 7, (0.95, 0.9, 0.85), 0.8),   # eye whites
+			(38, 70, 5, 5, (0.28, 0.2, 0.12), 1.0), (90, 70, 5, 5, (0.28, 0.2, 0.12), 1.0),   # irises
+			(64, 50, 6, 18, (0.45, 0.28, 0.22), 0.55), (64, 38, 12, 4, (0.38, 0.2, 0.17), 0.6),  # nose bridge shade, nostrils
+			(64, 20, 16, 4, (0.45, 0.17, 0.15), 0.9), (64, 8, 40, 7, (0.35, 0.25, 0.2), 0.45)):   # mouth, jaw shade
+		col, m = blob(cx, cy, rx, ry, col, k)
+		fc = fc * (1 - m) + np.array(col)[None, None, :] * m
+	tiles["face"] = np.clip(fc, 0, 1)
 	names = list(tiles)
 	for i, n in enumerate(names):
 		c, rr = i % 8, i // 8
@@ -295,12 +334,12 @@ def swat_head(B, lod):
 
 	def hood_tile(p):
 		x, y, z = p.x, p.y - c.y, p.z
-		return "skin" if (y < -0.012 and 1.06 < z < 1.145 and abs(x) < 0.052) else "hood"
+		return "face" if (y < -0.012 and 1.02 < z < 1.145 and abs(x) < 0.055) else "hood"
 	B.ellipsoid(c, (0.066, 0.056, 0.095), "Head", "hood", seg, rings, tfn=hood_tile)
 	for sx in (-1, 1):
-		e = B.ellipsoid((sx * 0.0245, -0.027, 1.107), (0.0085, 0.0085, 0.0085), "Head", "eye", 8, 6)
-		for v in e:
-			pass
+		B.box((sx * 0.0245, -0.0285, 1.1195), (0.026, 0.008, 0.007), "Head", "skin", rot=(0, math.radians(sx * 8), 0), bevel=0.002, seg=1)   # brow ridge
+	if lod < 2:
+		B.box((0, -0.0335, 1.083), (0.014, 0.014, 0.036), "Head", "skin", rot=(math.radians(-15), 0, 0), bevel=0.003, seg=1)   # nose
 	hc = Vector((0, 0.022, 1.118))
 
 	def rim(p):
@@ -315,8 +354,9 @@ def swat_head(B, lod):
 	for sx in (-1, 1):
 		B.box((sx * 0.083, 0.03, 1.118), (0.007, 0.05, 0.014), "Head", "metal", bevel=0.0015, seg=1)
 	B.box((0, -0.066, 1.150), (0.036, 0.022, 0.034), "Head", "metal", bevel=0.003)
-	gy, gz, tilt = -0.062, 1.178, math.radians(-50)
-	B.box((0, gy, gz), (0.08, 0.034, 0.03), "Head", "metal", rot=(tilt, 0, 0), bevel=0.004)
+	gy, gz, tilt = -0.066, 1.176, math.radians(-50)
+	B.box((0, -0.068, 1.163), (0.03, 0.026, 0.03), "Head", "metal", bevel=0.003)   # arm joining mount and goggles
+	B.box((0, gy, gz), (0.094, 0.038, 0.034), "Head", "metal", rot=(tilt, 0, 0), bevel=0.004)
 	if lod < 2:
 		for sx in (-1, 1):
 			B.cyl((sx * 0.02, gy - 0.012, gz + 0.012), 0.0125, 0.026, "Head", "lens", axis="Y", seg=10 if lod == 0 else 8)
@@ -393,7 +433,7 @@ def head_swat(B, lod):
 		xi, yi = int(x) % B.W, int(y) % B.H
 		r, g, b = arr[yi, xi, :3]
 		return yi >= STRIP and r > 0.62 and g > 0.42 and r - b > 0.2
-	n = B.delete_faces(lambda f: dead(f) and not skin_face(f))
+	n = B.delete_faces(dead)
 	print("head faces removed", B.lod, n)
 	swat_head(B, lod)
 
@@ -416,7 +456,7 @@ def ease_dye(B):
 			bone = B.top_bone(l.vert) or ""
 			if f in chest:
 				continue
-			k = 0.55 if bone == "Torso" else 0.3 if bone.startswith(("Foot", "Toe")) else 1.0
+			k = (0.3 if BODY == "swat" else 0.55) if bone == "Torso" else 0.3 if bone.startswith(("Foot", "Toe")) else 1.0
 			if k < 1.0:
 				c = l[B.col]
 				l[B.col] = (c[0] * k, c[1], c[2], c[3])
@@ -498,6 +538,10 @@ def body_parts(B, lod):
 		# chest rig: three mag pouches with flaps and a webbing strap on the plate carrier
 		for i, x in enumerate((-0.058, 0.0, 0.058)):
 			pouch(B, (x, -0.108, 0.862), (0.05, 0.026, 0.066), "Torso", "cflap", "cordura", lod=lod)
+		B.box((0, -0.102, 0.872), (0.21, 0.02, 0.2), "Torso", "cordura", bevel=0.006, dye=0.3, seg=2 if lod == 0 else 1)   # plate carrier front
+		if lod < 2:
+			for sx in (-1, 1):
+				B.box((sx * 0.07, -0.01, 0.985), (0.05, 0.13, 0.014), "Torso", "cordura", bevel=0.003, dye=0.3, seg=1)   # shoulder straps
 		if lod < 2:
 			B.box((0, -0.116, 0.826), (0.19, 0.008, 0.012), "Torso", "webbing", bevel=0.001, seg=1)
 	else:
