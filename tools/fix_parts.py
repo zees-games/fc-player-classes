@@ -731,8 +731,25 @@ def body_parts(B, lod):
 		for sx, side in ((1, "L"), (-1, "R")):
 			B.mark(B.cyl((sx * 0.235, 0.037, 0.917), 0.057, 0.036, "UpperArm." + side, "band", axis="X", seg=(12, 10, 8)[lod]))
 		if lod < 2:
-			B.mark(B.box((0, 0.1515, 0.95), (0.11, 0.004, 0.05), "Torso", "band", bevel=0.002, seg=1))
+			# a domed patch (half an ellipsoid on the back carrier), not a flat box: the flat face read as an unshaded sticker (judge D5)
+			B.mark(B.ellipsoid((0, 0.1485, 0.95), (0.058, 0.011, 0.027), "Torso", "band", 12, 8, keep=lambda p: p.y > 0.1478))
 	else:
+		# military: from behind the jacket read as a box against narrow hips (judge D5): round the back's corners in toward the
+		# spine and ease the lower back in a little, so the trunk tapers to the belt. Only the trunk's own back half moves.
+		back = [v for v in B.bm.verts if (B.top_bone(v) or "") in ("Torso", "Chest", "Spine") and v.co.y > 0.0 and 0.7 < v.co.z < 1.02]
+		if back:
+			xm = max(abs(v.co.x) for v in back)
+			ym = max(v.co.y for v in back)
+			for v in back:
+				t = min(1.0, abs(v.co.x) / xm) ** 2
+				s = v.co.y / ym
+				v.co.y *= 1.0 - 0.3 * t
+				v.co.x *= 1.0 - 0.07 * s * t
+			trunk = [v for v in B.bm.verts if (B.top_bone(v) or "") in ("Torso", "Chest", "Spine") and 0.68 < v.co.z < 1.02]
+			for v in trunk:   # the whole trunk, front and back: narrower to the belt, the shoulders' top corners sloped
+				v.co.x *= 1.0 - 0.12 * max(0.0, min(1.0, (0.88 - v.co.z) / 0.16))
+				v.co.z -= 0.025 * min(1.0, abs(v.co.x) / xm) ** 2 * max(0.0, min(1.0, (v.co.z - 0.9) / 0.08))
+			print("back rounded", lod, len(back), "trunk", len(trunk), "xm", round(xm, 3), "ym", round(ym, 3))
 		# military: the four front mag pouches are a few pixels of smear; rebuild them on the clean tiles
 		n = B.delete_faces(lambda f: all(v.co.y < -0.07 and 0.585 < v.co.z < 0.715 and abs(v.co.x) < 0.14 for v in f.verts))
 		print("pouch faces removed", lod, n)
@@ -744,7 +761,7 @@ def body_parts(B, lod):
 		for x in (-0.096, -0.032, 0.032, 0.096):
 			pouch(B, (x, -0.088, 0.662), (0.058, 0.046, 0.104), "Torso", "flap", "camo_f", dye=0.2, lod=lod)
 		if lod < 2:   # side marker in the side's full colour on the upper back (the armbands are in military_arms, the helmet band in head_mil)
-			B.mark(B.box((0, 0.0965, 0.81), (0.1, 0.006, 0.05), "Torso", "band", bevel=0.002, seg=1))
+			B.mark(B.ellipsoid((0, 0.092, 0.81), (0.054, 0.012, 0.028), "Torso", "band", 12, 8, keep=lambda p: p.y > 0.0912))
 
 
 def export(out):
