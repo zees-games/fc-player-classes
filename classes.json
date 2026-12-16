@@ -18,11 +18,11 @@
             "credits": "swat",
             "model": {
                 "file": "fc_swat.glb",
-                "bytes": 2160096,
-                "sha256": "0c1cc58a54bcaf2f51ce2ab022e747e2c7e8e69fd2fba610e57683698e3a315a",
+                "bytes": 2351056,
+                "sha256": "1560d2cb941435bed2bf68c5dc888af9758e275ce826006a7819ae4d2fa4ffac",
                 "web_file": "fc_swat.webp.glb",
-                "web_bytes": 2129948,
-                "web_sha256": "164f644a4513f9909831544cd9fe47b550870360f8ae16023d3d9df6ac3d2e0a"
+                "web_bytes": 2320876,
+                "web_sha256": "977a19e18065cef3ed9182adf5618ab0d28ba65bbfe3cb1a4efb92357b0c1fa8"
             },
             "lods": [
                 {
@@ -59,11 +59,11 @@
             "credits": "military",
             "model": {
                 "file": "fc_military.glb",
-                "bytes": 1529452,
-                "sha256": "6f202ba546d3129544e98e1a654a22793c3c069d01ca95e82c444e024ef1ddce",
+                "bytes": 1530244,
+                "sha256": "4498fd1d378de07e5532541495540654b91758297ebb77fc0e141fe20ce0710b",
                 "web_file": "fc_military.webp.glb",
-                "web_bytes": 1483632,
-                "web_sha256": "833283ae9b8655b15750ca4597c3eed43e7390051b3b76741ffc48a0d798b6fe"
+                "web_bytes": 1484180,
+                "web_sha256": "1c3ba2fd91db2633aa3bbff801a8536fc881acc289a970c12b49993da6bb25a5"
             },
             "lods": [
                 {

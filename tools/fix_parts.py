@@ -137,7 +137,7 @@ def paint_strip(rng):
 	camo[cam < 0.30] = (0.38, 0.36, 0.22)
 	camo = camo * (0.88 + 0.24 * rng.random((CELL, CELL)))[:, :, None]
 	tiles["camo"] = np.clip(camo, 0, 1)
-	cam3, cam4 = noise(rng, CELL, CELL, 7), noise(rng, CELL, CELL, 15)
+	cam3, cam4 = noise(rng, CELL, CELL, 4), noise(rng, CELL, CELL, 8)
 	camf = np.ones((CELL, CELL, 3)) * np.array((0.20, 0.25, 0.12))
 	camf[cam3 > 0.56] = (0.31, 0.24, 0.13)
 	camf[(cam4 < 0.42) & (cam3 < 0.56)] = (0.09, 0.12, 0.07)
@@ -146,17 +146,17 @@ def paint_strip(rng):
 		tiles.pop("eye")   # unused on this body: the strip is full
 		tiles["camo_f"] = np.clip(camf * (0.88 + 0.24 * rng.random((CELL, CELL)))[:, :, None], 0, 1)
 	tiles["glove"] = glove_tile(rng)
-	fc = np.ones((CELL, CELL, 3)) * np.array((0.70, 0.52, 0.41))[None, None, :]
+	fc = np.ones((CELL, CELL, 3)) * np.array((0.68, 0.54, 0.46))[None, None, :]
 	fc = fc * (0.94 + 0.12 * noise(rng, CELL, CELL, 20))[:, :, None]
 	fy_, fx_ = np.mgrid[0:CELL, 0:CELL]
 	def blob(cx, cy, rx, ry, col, k):
 		m = np.clip(1.0 - np.hypot((fx_ - cx) / rx, (fy_ - cy) / ry), 0, 1)[:, :, None] * k
 		return col, m
 	for cx, cy, rx, ry, col, k in ((38, 82, 18, 5, (0.22, 0.12, 0.09), 0.9), (90, 82, 18, 5, (0.22, 0.12, 0.09), 0.9),  # brows
-			(38, 70, 9, 7, (0.95, 0.9, 0.85), 0.8), (90, 70, 9, 7, (0.95, 0.9, 0.85), 0.8),   # eye whites
+			(38, 70, 8, 5, (0.80, 0.74, 0.68), 0.7), (90, 70, 8, 5, (0.80, 0.74, 0.68), 0.7),   # eye whites
 			(38, 70, 5, 5, (0.28, 0.2, 0.12), 1.0), (90, 70, 5, 5, (0.28, 0.2, 0.12), 1.0),   # irises
 			(64, 50, 6, 18, (0.45, 0.28, 0.22), 0.55), (64, 38, 12, 4, (0.38, 0.2, 0.17), 0.6),  # nose bridge shade, nostrils
-			(64, 20, 16, 4, (0.45, 0.17, 0.15), 0.9), (64, 8, 40, 7, (0.35, 0.25, 0.2), 0.45)):   # mouth, jaw shade
+			(64, 20, 16, 4, (0.45, 0.17, 0.15), 0.9), (64, 8, 40, 7, (0.35, 0.25, 0.2), 0.45), (64, 118, 70, 22, (0.40, 0.30, 0.24), 0.7)):  # forehead under the rim   # mouth, jaw shade
 		col, m = blob(cx, cy, rx, ry, col, k)
 		fc = fc * (1 - m) + np.array(col)[None, None, :] * m
 	tiles["face"] = np.clip(fc, 0, 1)
@@ -179,7 +179,9 @@ def grow_atlas(me_list, mat):
 		warm = (r_ - g_ > 0.035) & (g_ - b_ > 0.015) & (r_ < 0.75)
 		w = px[..., :3][warm]
 		med = np.median(w, axis=0)
-		px[..., :3][warm] = np.clip(med * 1.5 + (w - med) * 2.2 + 0.01, 0, 1)   # keep the kit's own shading, stretched: not a flat orange
+		lift = np.clip(med * 1.5 + (w - med) * 2.2 + 0.01, 0, 1)
+		lum = lift.mean(axis=1, keepdims=True)
+		px[..., :3][warm] = np.clip(lum + (lift - lum) * 0.6, 0, 1)   # desaturated: skin, not orange   # keep the kit's own shading, stretched: not a flat orange
 	rng = np.random.default_rng(7)
 	strip = paint_strip(rng)
 	H2 = H + STRIP
@@ -365,7 +367,7 @@ def swat_head(B, lod):
 		B.ellipsoid(Vector((0, -0.036, 1.003)), (0.031, 0.014, 0.016), "Head", "hood", 10, 6)   # rounded chin, narrower than the jaw
 		for sx in (-1, 1):   # cheekbones and jaw: the face narrows from the cheek to the chin instead of a block
 			B.ellipsoid(Vector((sx * 0.037, -0.03, 1.078)), (0.018, 0.016, 0.014), "Head", "skin", 8, 5)
-			B.box((sx * 0.034, -0.026, 1.03), (0.012, 0.03, 0.05), "Head", "hood", rot=(0, math.radians(sx * 14), 0), bevel=0.004, seg=1)
+			B.ellipsoid(Vector((sx * 0.034, -0.024, 1.03)), (0.016, 0.02, 0.03), "Head", "hood", 8, 6)   # jaw: round, not a block
 	gz = 1.101
 	# goggle lens: a curved visor wrapping the brow, not a slab
 	B.ellipsoid(Vector((0, -0.012, gz)), (0.064, 0.042, 0.026), "Head", "eye", 16 if lod == 0 else 10, 6 if lod == 0 else 4,
@@ -382,7 +384,7 @@ def swat_head(B, lod):
 		keep=lambda p: p.z > rim(p), thickness=-0.005 if lod < 2 else 0.0)
 	# brim lip and band so the shell edge reads as a helmet
 	if lod < 2:
-		B.box((0, -0.074, 1.143), (0.12, 0.012, 0.007), "Head", "shell", bevel=0.002, seg=1)
+		B.ellipsoid(Vector((0, -0.066, 1.146)), (0.06, 0.02, 0.01), "Head", "shell", 12, 5)   # brim lip, rounded
 	# rails, NVG mount and stowed goggles
 	for sx in (-1, 1):
 		B.box((sx * 0.083, 0.03, 1.118), (0.007, 0.05, 0.014), "Head", "metal", bevel=0.0015, seg=1)
@@ -394,9 +396,9 @@ def swat_head(B, lod):
 		for sx in (-1, 1):
 			B.cyl((sx * 0.02, gy - 0.012, gz + 0.012), 0.0125, 0.026, "Head", "lens", axis="Y", seg=10 if lod == 0 else 8)
 	# counterweight pouch, ear cups, chin strap, boom mic
-	B.box((0, 0.118, 1.105), (0.07, 0.034, 0.05), "Head", "cordura", bevel=0.004)
+	B.ellipsoid(Vector((0, 0.112, 1.105)), (0.042, 0.026, 0.03), "Head", "cordura", 12, 8)   # counterweight pouch, rounded
 	for sx in (-1, 1):
-		B.box((sx * 0.072, 0.03, 1.07), (0.016, 0.052, 0.054), "Head", "cordura", bevel=0.005)
+		B.ellipsoid(Vector((sx * 0.074, 0.03, 1.07)), (0.012, 0.032, 0.034), "Head", "cordura", 10, 8)   # ear cup
 		if lod < 2:
 			B.box((sx * 0.062, -0.012, 1.02), (0.006, 0.012, 0.085), "Head", "webbing", rot=(0, math.radians(-sx * 18), 0), bevel=0.0015, seg=1)
 	B.box((0, -0.045, 0.996), (0.05, 0.026, 0.01), "Head", "webbing", bevel=0.002, seg=1)
@@ -489,7 +491,7 @@ def ease_dye(B):
 			chest.append(f)
 	print("bare chest faces", len(chest))
 	if chest:
-		B.retex(chest, "olive" if BODY == "military" else "cordura", 0.7 if BODY == "military" else 0.45)
+		B.retex(chest, "camo_f" if BODY == "military" else "cordura", 0.4 if BODY == "military" else 0.4)   # military: the front wears the same camo and dye as the back
 	if BODY == "military":   # the kit's vest panels (back above all) are near white under game light: put them on the olive tile
 		pale = []
 		for f in B.bm.faces:
@@ -558,6 +560,10 @@ def head_mil(B, lod):
 		return abs(c.x) < 0.075 and (c.z > 0.985 or (c.z > 0.945 and c.y > -0.09 and not warm(f)))
 	n = B.delete_faces(dead)
 	print("cap faces removed", lod, n)
+	band = [f for f in B.bm.faces if (B.top_bone(f.verts[0]) or "") == "Head" and f.calc_center_median().z > 0.93 and not warm(f)]
+	if band:   # the kit's pale cap rim left a white band under the shell: it goes onto the shell tile
+		B.retex(band, "shell", 0.5)
+	print("rim band faces", lod, len(band))
 	seg, rings = (18, 12) if lod == 0 else (12, 8) if lod == 1 else (8, 6)
 	hc = Vector((0, -0.008, 1.0))
 
@@ -565,7 +571,7 @@ def head_mil(B, lod):
 		t = (p.y - hc.y) / 0.074
 		return 0.975 + 0.015 * max(0.0, -t) - 0.03 * max(0.0, t)
 	B.ellipsoid(hc, (0.064, 0.077, 0.072), "Head", "camo", seg + 4, rings + 2,
-		keep=lambda p: p.z > rim(p), thickness=-0.005 if lod < 2 else 0.0, dye=0.8)
+		keep=lambda p: p.z > rim(p), thickness=-0.005 if lod < 2 else 0.0, dye=0.5)
 	if lod < 2:
 		for sx in (-1, 1):
 			B.box((sx * 0.0555, -0.012, 0.952), (0.004, 0.016, 0.04), "Head", "webbing", rot=(0, math.radians(-sx * 6), 0), bevel=0.001, seg=1)
@@ -588,17 +594,17 @@ def military_arms(B, lod):
 		for l in f.loops:
 			if B.top_bone(l.vert) in legs:
 				c = l[B.col]
-				l[B.col] = (c[0] * 0.65, c[1], c[2], c[3])
+				l[B.col] = (c[0] * 0.35, c[1], c[2], c[3])
 				n += 1
 	print("trouser loops eased", lod, n, "hand faces", len(hand))
 	seg = (12, 8, 6)[lod]
 	for sgn, side in ((1, "L"), (-1, "R")):
-		B.ellipsoid((sgn * 0.092, 0.017, 0.832), (0.052, 0.054, 0.054), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.85)
+		B.ellipsoid((sgn * 0.092, 0.017, 0.832), (0.052, 0.054, 0.054), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.55)
 		# upper arm: shoulder cap to elbow; lower arm: elbow to the wrist. The cone's first radius is its low-x end.
 		for x0, x1, ra, rb, bone, cz, cy in ((0.085, 0.245, 0.054, 0.042, "UpperArm.", 0.832, 0.017), (0.236, 0.392, 0.036, 0.030, "LowerArm.", 0.846, 0.019)):
 			a, b = (ra, rb) if sgn > 0 else (rb, ra)
 			c0 = Vector((sgn * (x0 + x1) / 2, cy, cz))
-			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=0.85)
+			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=0.55)
 			# wrap the camo round the sleeve (angle round the arm, length along it) instead of the planar projection
 			col, row = tile("camo")
 			faces = {f for v in vs for f in v.link_faces if all(x in vs for x in f.verts)}
@@ -618,9 +624,11 @@ def body_parts(B, lod):
 	if BODY == "swat":
 		# chest rig: three mag pouches with flaps and a webbing strap on the plate carrier
 		for i, x in enumerate((-0.058, 0.0, 0.058)):
-			pouch(B, (x, -0.108, 0.862), (0.05, 0.026, 0.066), "Torso", "cflap", "cordura", dye=0.35, lod=lod)
-		B.box((0, -0.102, 0.872), (0.21, 0.02, 0.2), "Torso", "cordura", bevel=0.006, dye=(0.65 if BODY == "military" else 0.3), seg=2 if lod == 0 else 1)   # plate carrier front
-		B.box((0, -0.1135, 0.9), (0.16, 0.006, 0.13), "Torso", "plate", bevel=0.004, seg=1)   # ceramic plate insert
+			pouch(B, (x, -0.108, 0.862), (0.05, 0.026, 0.066), "Torso", "cflap", "cordura", dye=0.2, lod=lod)
+		B.box((0, -0.102, 0.872), (0.21, 0.028, 0.2), "Torso", "cordura", bevel=0.011, dye=0.2, seg=3 if lod == 0 else 2)   # plate carrier front, thick and rounded
+		B.box((0, -0.1175, 0.9), (0.16, 0.012, 0.13), "Torso", "plate", bevel=0.005, seg=2 if lod < 2 else 1)   # ceramic plate insert, standing proud
+		if lod < 2:
+			B.box((0, 0.136, 0.9), (0.2, 0.026, 0.2), "Torso", "cordura", bevel=0.01, dye=0.2, seg=2)   # back plate carrier
 		if lod < 2:
 			for zz in (0.835, 0.955):   # MOLLE rails above and below the plate: panel lines on the carrier
 				B.box((0, -0.1145, zz), (0.2, 0.004, 0.012), "Torso", "webbing", bevel=0.001, seg=1)
@@ -631,10 +639,10 @@ def body_parts(B, lod):
 				B.box((sx * 0.07, -0.01, 0.985), (0.05, 0.13, 0.014), "Torso", "cordura", bevel=0.003, dye=0.3, seg=1)   # shoulder straps
 				B.ellipsoid(Vector((sx * 0.078, -0.012, 0.992)), (0.036, 0.058, 0.02), "Torso", "tan", 12, 8, dye=1.0)   # team shoulder pads
 				B.box((sx * 0.1, -0.075, 0.87), (0.026, 0.045, 0.17), "Torso", "cordura", bevel=0.004, dye=0.4, seg=1)   # side plate pocket
-				pouch(B, (sx * 0.112, -0.03, 0.8), (0.03, 0.06, 0.09), "Torso", "cflap", "cordura", dye=0.35, lod=lod)   # hip utility pouch
+				pouch(B, (sx * 0.112, -0.03, 0.8), (0.03, 0.06, 0.09), "Torso", "cflap", "cordura", dye=0.2, lod=lod)   # hip utility pouch
 			B.box((0, -0.116, 0.826), (0.19, 0.008, 0.012), "Torso", "webbing", bevel=0.001, seg=1)
 			B.box((0, -0.1195, 0.945), (0.1, 0.006, 0.03), "Torso", "tan", bevel=0.002, dye=1.0, seg=1)   # team chest patch
-			B.box((0, -0.0985, 0.78), (0.19, 0.03, 0.06), "Torso", "cordura", bevel=0.005, dye=(0.65 if BODY == "military" else 0.3), seg=1)   # cummerbund
+			B.box((0, -0.0985, 0.78), (0.19, 0.03, 0.06), "Torso", "cordura", bevel=0.005, dye=(0.45 if BODY == "military" else 0.2), seg=1)   # cummerbund
 			B.box((0, -0.115, 0.78), (0.04, 0.006, 0.05), "Torso", "metal", bevel=0.002, seg=1)   # buckle
 	else:
 		# military: the four front mag pouches are a few pixels of smear; rebuild them on the clean tiles
