@@ -98,6 +98,15 @@ def paint_strip(rng):
 	tiles["cflap"] = stitch_border(fabric(rng, (0.09, 0.095, 0.085), 0.2, 2, 0.5), 8, (0.17, 0.17, 0.16))
 	tiles["tan"] = fabric(rng, (0.42, 0.34, 0.22), 0.15, 3, 0.35)
 	tiles["plate"] = np.clip(np.array((0.11, 0.115, 0.115))[None, None, :] * (0.85 + 0.3 * noise(rng, CELL, CELL, 8))[:, :, None], 0, 1)
+	cam = noise(rng, CELL, CELL, 14)
+	cam2 = noise(rng, CELL, CELL, 30)
+	camo = np.ones((CELL, CELL, 3)) * np.array((0.20, 0.25, 0.12))
+	camo[cam > 0.56] = (0.31, 0.24, 0.13)
+	camo[(cam2 < 0.42) & (cam < 0.56)] = (0.09, 0.12, 0.07)
+	camo[cam < 0.30] = (0.38, 0.36, 0.22)
+	camo = camo * (0.88 + 0.24 * rng.random((CELL, CELL)))[:, :, None]
+	tiles["camo"] = np.clip(camo, 0, 1)
+	tiles["glove"] = fabric(rng, (0.78, 0.62, 0.38), 0.12, 3, 0.15)
 	names = list(tiles)
 	for i, n in enumerate(names):
 		c, rr = i % 8, i // 8
@@ -237,6 +246,22 @@ class Builder:
 					l[self.uv].uv = (u0 + (0.5 + p[0] / (2 * radii[0])) * du, v0 + (0.5 + p[2] / (2 * radii[2])) * dv)
 		return vs
 
+	def retex(self, faces, tname, dye=0.0):
+		"""Re-map existing faces to a strip tile (planar), keeping their bones and shape."""
+		vs = {v for f in faces for v in f.verts}
+		lo = Vector((min(v.co[i] for v in vs) for i in range(3)))
+		size = Vector((max(v.co[i] for v in vs) for i in range(3))) - lo
+		c, r = tile(tname)
+		u0, v0 = (c * CELL + 3) / self.W, (r * CELL + 3) / self.H
+		du, dv = (CELL - 6) / self.W, (CELL - 6) / self.H
+		for f in faces:
+			ax = max(range(3), key=lambda i: abs(f.normal[i]))
+			a, b = [i for i in range(3) if i != ax]
+			for l in f.loops:
+				p = l.vert.co
+				l[self.uv].uv = (u0 + (p[a] - lo[a]) / max(size[a], 1e-6) * du, v0 + (p[b] - lo[b]) / max(size[b], 1e-6) * dv)
+				l[self.col] = (dye, 1.0, 1.0, 1.0)
+
 	def delete_faces(self, pred):
 		dead = [f for f in self.bm.faces if pred(f)]
 		bmesh.ops.delete(self.bm, geom=dead, context="FACES")
@@ -331,6 +356,8 @@ def main():
 		else:
 			head_mil(B, lod)
 		body_parts(B, lod)
+		if BODY == "military":
+			military_arms(B, lod)
 		B.finish()
 	export(OUT)
 
@@ -367,6 +394,40 @@ def head_swat(B, lod):
 
 def head_mil(B, lod):
 	pass
+
+
+def military_arms(B, lod):
+	"""Long camo sleeves on both arms (the kit's body had bare arms, the first-person arms wear sleeves), tan gloves on the hands,
+	and the team dye eased off the trousers so the camo stays readable under the side's colour."""
+	fingers = ("Pinky", "Middle", "Index", "Thumb")
+	hand = [f for f in B.bm.faces if any((B.top_bone(v) or "").startswith(fingers) for v in f.verts)
+		or all(B.top_bone(v) in ("LowerArm.L", "LowerArm.R") and abs(v.co.x) > 0.385 for v in f.verts)]
+	B.retex(hand, "glove")
+	legs = {"Hips", "UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R"}
+	n = 0
+	for f in B.bm.faces:
+		for l in f.loops:
+			if B.top_bone(l.vert) in legs:
+				c = l[B.col]
+				l[B.col] = (c[0] * 0.45, c[1], c[2], c[3])
+				n += 1
+	print("trouser loops eased", lod, n, "hand faces", len(hand))
+	seg = (12, 8, 6)[lod]
+	for sgn, side in ((1, "L"), (-1, "R")):
+		# upper arm: shoulder cap to elbow; lower arm: elbow to the wrist. The cone's first radius is its low-x end.
+		for x0, x1, ra, rb, bone, cz, cy in ((0.105, 0.245, 0.046, 0.041, "UpperArm.", 0.832, 0.017), (0.236, 0.392, 0.036, 0.030, "LowerArm.", 0.846, 0.019)):
+			a, b = (ra, rb) if sgn > 0 else (rb, ra)
+			c0 = Vector((sgn * (x0 + x1) / 2, cy, cz))
+			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=0.15)
+			# wrap the camo round the sleeve (angle round the arm, length along it) instead of the planar projection
+			col, row = tile("camo")
+			faces = {f for v in vs for f in v.link_faces if all(x in vs for x in f.verts)}
+			for f in faces:
+				for l in f.loops:
+					d = l.vert.co - c0
+					ang = math.atan2(d.y, d.z) / (2 * math.pi) + 0.5  # the seam runs under the arm
+					along = abs(d.x) / (x1 - x0) * 0.9
+					l[B.uv].uv = ((col * CELL + 3 + ang * (CELL - 6)) / B.W, (row * CELL + 3 + along * (CELL - 6)) / B.H)
 
 
 def body_parts(B, lod):
