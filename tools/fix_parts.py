@@ -120,6 +120,11 @@ def grow_atlas(me_list, mat):
 	old = node.image
 	W, H = old.size
 	px = np.array(old.pixels[:], dtype=np.float32).reshape(H, W, 4)
+	if BODY == "military":
+		# the kit's skin is near black under game lighting; lift the warm pixels so the face reads (vest olive and camo are not warm)
+		r_, g_, b_ = px[..., 0], px[..., 1], px[..., 2]
+		warm = (r_ - g_ > 0.035) & (g_ - b_ > 0.015) & (r_ < 0.75)
+		px[..., :3][warm] = np.clip(px[..., :3][warm] * 1.45 + 0.025, 0, 1)
 	rng = np.random.default_rng(7)
 	strip = paint_strip(rng)
 	H2 = H + STRIP
@@ -351,6 +356,7 @@ def main():
 	for lod, ob in enumerate(obs):
 		B = Builder(ob, (W, H2))
 		B.lod = lod
+		ease_dye(B)
 		if BODY == "swat":
 			head_swat(B, lod)
 		else:
@@ -392,8 +398,43 @@ def head_swat(B, lod):
 	swat_head(B, lod)
 
 
+def ease_dye(B):
+	"""The team dye took the vest and the boots to a flat navy: keep part of the material (vertex red is how far the dye may go)."""
+	for f in B.bm.faces:
+		for l in f.loops:
+			bone = B.top_bone(l.vert) or ""
+			k = 0.55 if bone == "Torso" else 0.3 if bone.startswith(("Foot", "Toe")) else 1.0
+			if k < 1.0:
+				c = l[B.col]
+				l[B.col] = (c[0] * k, c[1], c[2], c[3])
+
+
 def head_mil(B, lod):
-	pass
+	"""Swap the grey beanie (it reads flat white under the lights) for a camo helmet shell with a chin strap, keep and lift the face."""
+	pimg = [n for n in bpy.data.materials["team_atlas"].node_tree.nodes if n.type == "TEX_IMAGE"][0].image
+	arr = np.array(pimg.pixels[:], dtype=np.float32).reshape(pimg.size[1], pimg.size[0], 4)
+
+	def warm(f):
+		x, y = B.uv_px(f)
+		r, g, b = arr[int(y) % B.H, int(x) % B.W, :3]
+		return r - g > 0.03 and g - b > 0.01
+
+	def dead(f):
+		c = f.calc_center_median()
+		return abs(c.x) < 0.075 and (c.z > 0.985 or (c.z > 0.945 and c.y > -0.09 and not warm(f)))
+	n = B.delete_faces(dead)
+	print("cap faces removed", lod, n)
+	seg, rings = (18, 12) if lod == 0 else (12, 8) if lod == 1 else (8, 6)
+	hc = Vector((0, -0.008, 1.0))
+
+	def rim(p):
+		t = (p.y - hc.y) / 0.074
+		return 0.975 + 0.015 * max(0.0, -t) - 0.03 * max(0.0, t)
+	B.ellipsoid(hc, (0.064, 0.077, 0.072), "Head", "camo", seg + 4, rings + 2,
+		keep=lambda p: p.z > rim(p), thickness=-0.005 if lod < 2 else 0.0)
+	if lod < 2:
+		for sx in (-1, 1):
+			B.box((sx * 0.0555, -0.012, 0.952), (0.004, 0.016, 0.04), "Head", "webbing", rot=(0, math.radians(-sx * 6), 0), bevel=0.001, seg=1)
 
 
 def military_arms(B, lod):
@@ -403,6 +444,10 @@ def military_arms(B, lod):
 	hand = [f for f in B.bm.faces if any((B.top_bone(v) or "").startswith(fingers) for v in f.verts)
 		or all(B.top_bone(v) in ("LowerArm.L", "LowerArm.R") and abs(v.co.x) > 0.385 for v in f.verts)]
 	B.retex(hand, "glove")
+	# the kit's bare arms poked grey and skin-coloured patches through the sleeves: they go (the hands stay)
+	handset = set(hand)
+	old = B.delete_faces(lambda f: f not in handset and all((B.top_bone(v) or "").startswith(("UpperArm", "LowerArm")) for v in f.verts))
+	print("old arm faces removed", lod, old)
 	legs = {"Hips", "UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R"}
 	n = 0
 	for f in B.bm.faces:
@@ -414,8 +459,9 @@ def military_arms(B, lod):
 	print("trouser loops eased", lod, n, "hand faces", len(hand))
 	seg = (12, 8, 6)[lod]
 	for sgn, side in ((1, "L"), (-1, "R")):
+		B.ellipsoid((sgn * 0.092, 0.017, 0.832), (0.052, 0.054, 0.054), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.15)
 		# upper arm: shoulder cap to elbow; lower arm: elbow to the wrist. The cone's first radius is its low-x end.
-		for x0, x1, ra, rb, bone, cz, cy in ((0.105, 0.245, 0.046, 0.041, "UpperArm.", 0.832, 0.017), (0.236, 0.392, 0.036, 0.030, "LowerArm.", 0.846, 0.019)):
+		for x0, x1, ra, rb, bone, cz, cy in ((0.085, 0.245, 0.054, 0.042, "UpperArm.", 0.832, 0.017), (0.236, 0.392, 0.036, 0.030, "LowerArm.", 0.846, 0.019)):
 			a, b = (ra, rb) if sgn > 0 else (rb, ra)
 			c0 = Vector((sgn * (x0 + x1) / 2, cy, cz))
 			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=0.15)
@@ -423,11 +469,15 @@ def military_arms(B, lod):
 			col, row = tile("camo")
 			faces = {f for v in vs for f in v.link_faces if all(x in vs for x in f.verts)}
 			for f in faces:
+				# one angle per face (its centre) plus the loop's offset, so the face on the seam does not smear the whole tile
+				fc = f.calc_center_median() - c0
+				fa = math.atan2(fc.y, fc.z)
 				for l in f.loops:
 					d = l.vert.co - c0
-					ang = math.atan2(d.y, d.z) / (2 * math.pi) + 0.5  # the seam runs under the arm
-					along = abs(d.x) / (x1 - x0) * 0.9
-					l[B.uv].uv = ((col * CELL + 3 + ang * (CELL - 6)) / B.W, (row * CELL + 3 + along * (CELL - 6)) / B.H)
+					da = (math.atan2(d.y, d.z) - fa + math.pi) % (2 * math.pi) - math.pi
+					ang = 0.5 + (fa + da) / (2 * math.pi)
+					along = (d.x * sgn / (x1 - x0) + 0.5) * 0.9 + 0.05
+					l[B.uv].uv = ((col * CELL + 3 + (0.05 + ang * 0.9) * (CELL - 6)) / B.W, (row * CELL + 3 + along * (CELL - 6)) / B.H)
 
 
 def body_parts(B, lod):
