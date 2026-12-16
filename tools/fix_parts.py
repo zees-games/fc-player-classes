@@ -352,11 +352,16 @@ def swat_head(B, lod):
 	if lod < 2:
 		B.box((0, -0.0375, 1.075), (0.018, 0.016, 0.034), "Head", "hood", rot=(math.radians(-20), 0, 0), bevel=0.004, seg=1)   # nose
 		B.box((0, -0.047, 1.036), (0.04, 0.012, 0.02), "Head", "metal", bevel=0.003, seg=1)   # mouth vent
-		B.box((0, -0.043, 1.0), (0.062, 0.02, 0.026), "Head", "hood", bevel=0.006, seg=1)   # chin
+		B.ellipsoid(Vector((0, -0.036, 1.003)), (0.031, 0.014, 0.016), "Head", "hood", 10, 6)   # rounded chin, narrower than the jaw
+		for sx in (-1, 1):   # cheekbones and jaw: the face narrows from the cheek to the chin instead of a block
+			B.ellipsoid(Vector((sx * 0.037, -0.03, 1.078)), (0.018, 0.016, 0.014), "Head", "skin", 8, 5)
+			B.box((sx * 0.034, -0.026, 1.03), (0.012, 0.03, 0.05), "Head", "hood", rot=(0, math.radians(sx * 14), 0), bevel=0.004, seg=1)
 	gz = 1.101
-	B.box((0, -0.0425, gz), (0.122, 0.026, 0.03), "Head", "eye", bevel=0.007, seg=2 if lod == 0 else 1)   # goggle lens
+	# goggle lens: a curved visor wrapping the brow, not a slab
+	B.ellipsoid(Vector((0, -0.012, gz)), (0.064, 0.042, 0.026), "Head", "eye", 16 if lod == 0 else 10, 6 if lod == 0 else 4,
+		keep=lambda p: p.y < -0.03)
 	if lod < 2:
-		B.box((0, -0.0455, gz), (0.128, 0.012, 0.036), "Head", "metal", bevel=0.004, seg=1)   # frame
+		B.box((0, -0.0455, gz + 0.0275), (0.118, 0.012, 0.004), "Head", "metal", bevel=0.001, seg=1)   # visor top rim
 		B.box((0, 0.03, gz), (0.15, 0.02, 0.012), "Head", "webbing", bevel=0.002, seg=1)   # strap
 	hc = Vector((0, 0.022, 1.118))
 
@@ -516,7 +521,7 @@ def ease_dye(B):
 				c = l[B.col]
 				l[B.col] = (0.0, c[1], c[2], c[3])
 				continue
-			k = (0.3 if BODY == "swat" else 1.0) if bone == "Torso" else 0.3 if bone.startswith(("Foot", "Toe")) else 0.0 if (BODY == "military" and bone == "Head" and f.calc_center_median().z < 0.97) else 1.0
+			k = (0.3 if BODY == "swat" else 0.7) if bone == "Torso" else 0.3 if bone.startswith(("Foot", "Toe")) else 0.0 if (BODY == "military" and bone == "Head" and f.calc_center_median().z < 0.97) else 1.0
 			if k < 1.0:
 				c = l[B.col]
 				l[B.col] = (c[0] * k, c[1], c[2], c[3])
