@@ -200,9 +200,9 @@ def grow_atlas(me_list, mat):
 		warm = (r_ - g_ > 0.035) & (g_ - b_ > 0.015) & (r_ < 0.75)
 		w = px[..., :3][warm]
 		med = np.median(w, axis=0)
-		lift = np.clip((med * 1.35 + (w - med) * 2.2 + 0.01) * np.array((0.95, 0.96, 0.88)), 0, 1)   # less lift and less blue: the face read pink (FC judge)
+		lift = np.clip((med * 1.2 + (w - med) * 1.9 + 0.01) * np.array((0.95, 0.96, 0.88)), 0, 1)   # less lift and less blue: the face read pink, then a pale mask at 3-4 m (FC judge)
 		lum = lift.mean(axis=1, keepdims=True)
-		px[..., :3][warm] = np.clip(lum + (lift - lum) * 0.35, 0, 1)   # desaturated: skin, not orange   # keep the kit's own shading, stretched: not a flat orange
+		px[..., :3][warm] = np.clip(lum + (lift - lum) * 0.6, 0, 1)   # desaturated: skin, not orange   # keep the kit's own shading, stretched: not a flat orange
 	rng = np.random.default_rng(7)
 	strip = paint_strip(rng)
 	H2 = H + STRIP
@@ -800,7 +800,7 @@ def body_parts(B, lod):
 		for x in (-0.096, -0.032, 0.032, 0.096):
 			pouch(B, (x, -0.088, 0.662), (0.058, 0.046, 0.104), "Torso", "flap", "camo_f", dye=0.2, lod=lod)
 		if lod < 2:   # side marker in the side's full colour on the upper back (the armbands are in military_arms, the helmet band in head_mil)
-			B.mark(B.ellipsoid((0, 0.092, 0.81), (0.054, 0.012, 0.028), "Torso", "band", 12, 8, keep=lambda p: p.y > 0.0912))
+			B.mark(B.ellipsoid((0, 0.09, 0.83), (0.054, 0.016, 0.028), "Torso", "band", 12, 8, keep=lambda p: p.y > 0.0985))   # domed clear of the jacket (0.093-0.099 here; at 0.81 it sank in and read as a dark smudge or nothing: FC judge)
 
 
 def export(out):
