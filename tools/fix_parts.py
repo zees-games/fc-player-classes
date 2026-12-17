@@ -770,7 +770,8 @@ def body_parts(B, lod):
 		for i, x in enumerate((-0.058, 0.0, 0.058)):
 			pouch(B, (x, -0.108, 0.862), (0.05, 0.026, 0.066), "Torso", "cflap", "cordura", dye=0.06, lod=lod)
 		B.box((0, -0.102, 0.872), (0.21, 0.028, 0.2), "Torso", "cordura", bevel=0.011, dye=0.08, seg=3 if lod == 0 else 2)   # plate carrier front, thick and rounded
-		B.box((0, -0.1175, 0.9), (0.16, 0.012, 0.13), "Torso", "plate", bevel=0.005, seg=2 if lod < 2 else 1)   # ceramic plate insert, standing proud
+		# the plate pocket's flap: flush cordura, a shade off the carrier. A grey ceramic insert standing proud read as a box stuck on the chest (FC judge, 2026-12-17)
+		B.box((0, -0.1165, 0.915), (0.15, 0.004, 0.1), "Torso", "cordura", bevel=0.001, dye=0.12, seg=1)
 		if lod < 2:
 			B.box((0, 0.136, 0.9), (0.2, 0.026, 0.2), "Torso", "cordura", bevel=0.01, dye=0.08, seg=2)   # back plate carrier
 			# the back panel: MOLLE rails and a low admin pouch either side, so it is not one flat block (FC judge, #22491)
