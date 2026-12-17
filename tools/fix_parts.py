@@ -850,7 +850,9 @@ def body_parts(B, lod):
 		# side marker in the side's full colour on the upper back (the armbands are in military_arms, the helmet band in head_mil); on
 		# every LOD: the low tier draws LOD2 at 2.4 m and the back showed no side (FC judge, round 27 D2)
 		# the full 12x8 sphere on every LOD (about 40 kept vertices): at 8x5 the keep cut left only a thin strip of the dome
-		B.mark(B.ellipsoid((0, 0.085, 0.83), (0.07, 0.025, 0.04), "Torso", "band", 12, 8, keep=lambda p: p.y > 0.093))   # domed clear of the jacket (0.093-0.099 here; at 0.81 it sank in and read as a dark smudge or nothing: FC judge)
+		# 0.07 x 0.04 at 0.83 (0.13 x 0.08 showing) read as a near head-wide blue lump on the shoulder top, above the vest line (2026-12-17 18:39,
+		# tdm_default D3): between the shoulder blades instead (jacket back 0.095-0.098 at x 0 over 0.72-0.78), about 0.11 x 0.06 showing, 0.008 proud
+		B.mark(B.ellipsoid((0, 0.086, 0.75), (0.062, 0.018, 0.034), "Torso", "band", 12, 8, keep=lambda p: p.y > 0.095))   # domed clear of the jacket (at 0.81 sunk in it read as a dark smudge or nothing: FC judge)
 		# at 0.054 x 0.028 it was a few pixels between the shoulder blades and the judge found no side colour on the back (2026-12-17, #22490): bigger and prouder
 
 
