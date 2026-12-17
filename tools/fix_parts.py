@@ -426,13 +426,14 @@ def swat_head(B, lod):
 	# rails, NVG mount and stowed goggles
 	for sx in (-1, 1):
 		B.box((sx * 0.083, 0.03, 1.118), (0.007, 0.05, 0.014), "Head", "metal", bevel=0.0015, seg=1)
-	B.box((0, -0.066, 1.150), (0.036, 0.022, 0.034), "Head", "metal", bevel=0.003)
-	gy, gz, tilt = -0.066, 1.176, math.radians(-50)
-	B.box((0, -0.068, 1.163), (0.03, 0.026, 0.03), "Head", "metal", bevel=0.003)   # arm joining mount and goggles
-	B.box((0, gy, gz), (0.094, 0.038, 0.034), "Head", "metal", rot=(tilt, 0, 0), bevel=0.004)
+	# the stowed goggles were a tilted block standing proud of the brow: from behind and in bursts its corners read as spikes
+	# (FC judge). Now a low rounded mount and a rounded twin-tube housing lying flat on the shell's front.
+	B.ellipsoid(Vector((0, -0.07, 1.148)), (0.02, 0.012, 0.016), "Head", "metal", 10, 6)   # mount
+	gy, gz = -0.068, 1.166
+	B.ellipsoid(Vector((0, gy, gz)), (0.046, 0.016, 0.014), "Head", "metal", 14 if lod == 0 else 10, 6)   # housing
 	if lod < 2:
 		for sx in (-1, 1):
-			B.cyl((sx * 0.02, gy - 0.012, gz + 0.012), 0.0125, 0.026, "Head", "lens", axis="Y", seg=10 if lod == 0 else 8)
+			B.cyl((sx * 0.02, gy - 0.012, gz), 0.0105, 0.012, "Head", "lens", axis="Y", seg=10 if lod == 0 else 8)
 	# counterweight pouch, ear cups, chin strap, boom mic
 	B.ellipsoid(Vector((0, 0.112, 1.105)), (0.042, 0.026, 0.03), "Head", "cordura", 12, 8)   # counterweight pouch, rounded
 	for sx in (-1, 1):
@@ -626,14 +627,14 @@ def head_mil(B, lod):
 	def rim(p):
 		t = (p.y - hc.y) / 0.074
 		return 0.975 + 0.015 * max(0.0, -t) - 0.03 * max(0.0, t)
-	B.ellipsoid(hc, (0.064, 0.077, 0.072), "Head", "camo", seg + 4, rings + 2,
+	B.ellipsoid(hc, (0.068, 0.081, 0.075), "Head", "camo", seg + 4, rings + 2,
 		keep=lambda p: p.z > rim(p), thickness=-0.005 if lod < 2 else 0.0, dye=0.5)
 	# side marker: a band in the side's full colour round the shell above its rim (TDM sides did not read at distance: FC judge)
-	B.ring(hc, (0.064, 0.077, 0.072), lambda p: rim(p) + 0.008, 0.016, "Head", "band", (24, 16, 10)[lod])
+	B.ring(hc, (0.068, 0.081, 0.075), lambda p: rim(p) + 0.008, 0.016, "Head", "band", (24, 16, 10)[lod])
 	if lod < 2:
 		for sx in (-1, 1):
 			B.box((sx * 0.0555, -0.012, 0.952), (0.004, 0.016, 0.04), "Head", "webbing", rot=(0, math.radians(-sx * 6), 0), bevel=0.001, seg=1)
-	# the head was about 1/6.8 of the body and sat on the shoulders (FC judge): smaller and lifted onto a neck, the bottom ring stays on the collar
+	# the head sat on the shoulders (FC judge): lifted onto a neck and only a little smaller (0.88 sank it between the shoulders, judge D2), the bottom ring stays on the collar
 	piv = Vector((0.0, -0.015, 0.905))
 	moved = 0
 	for v in B.bm.verts:
@@ -641,7 +642,7 @@ def head_mil(B, lod):
 			continue
 		t = min(max((v.co.z - 0.894) / (0.915 - 0.894), 0.0), 1.0)
 		t = t * t * (3 - 2 * t)
-		s_ = 1.0 + (0.88 - 1.0) * t
+		s_ = 1.0 + (0.94 - 1.0) * t
 		v.co = piv + (v.co - piv) * s_ + Vector((0, 0, 0.02 * t))
 		moved += 1
 	print("head verts scaled", lod, moved)
@@ -680,9 +681,9 @@ def military_arms(B, lod):
 	print("trouser loops eased", lod, n, "hand faces", len(hand))
 	seg = (12, 8, 6)[lod]
 	for sgn, side in ((1, "L"), (-1, "R")):
-		B.ellipsoid((sgn * 0.092, 0.017, 0.832), (0.052, 0.054, 0.054), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.45)
+		B.ellipsoid((sgn * 0.088, 0.017, 0.83), (0.043, 0.046, 0.044), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.45)
 		# upper arm: shoulder cap to elbow; lower arm: elbow to the wrist. The cone's first radius is its low-x end.
-		for x0, x1, ra, rb, bone, cz, cy in ((0.085, 0.245, 0.054, 0.042, "UpperArm.", 0.832, 0.017), (0.236, 0.392, 0.036, 0.030, "LowerArm.", 0.846, 0.019)):
+		for x0, x1, ra, rb, bone, cz, cy in ((0.085, 0.245, 0.046, 0.040, "UpperArm.", 0.832, 0.017), (0.236, 0.392, 0.036, 0.030, "LowerArm.", 0.846, 0.019)):
 			a, b = (ra, rb) if sgn > 0 else (rb, ra)
 			c0 = Vector((sgn * (x0 + x1) / 2, cy, cz))
 			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=0.45)   # sleeves carry the side colour: TDM sides did not read from afar (FC judge)
@@ -700,7 +701,7 @@ def military_arms(B, lod):
 					along = (d.x * sgn / (x1 - x0) + 0.5) * 0.9 + 0.05
 					l[B.uv].uv = ((col * CELL + 3 + (0.05 + ang * 0.9) * (CELL - 6)) / B.W, (row * CELL + 3 + along * (CELL - 6)) / B.H)
 		# side marker: an armband in the side's full colour over the upper sleeve, same segments so no sleeve corner pokes through
-		B.mark(B.cyl((sgn * 0.17, 0.017, 0.832), *((0.0515, 0.036) if sgn > 0 else (0.0505, 0.036)), "UpperArm." + side, "band", axis="X", seg=seg, r2=0.0505 if sgn > 0 else 0.0515))
+		B.mark(B.cyl((sgn * 0.17, 0.017, 0.832), *((0.0475, 0.036) if sgn > 0 else (0.0465, 0.036)), "UpperArm." + side, "band", axis="X", seg=seg, r2=0.0465 if sgn > 0 else 0.0475))
 
 
 def body_parts(B, lod):
@@ -748,7 +749,7 @@ def body_parts(B, lod):
 			trunk = [v for v in B.bm.verts if (B.top_bone(v) or "") in ("Torso", "Chest", "Spine") and 0.68 < v.co.z < 1.02]
 			for v in trunk:   # the whole trunk, front and back: narrower to the belt, the shoulders' top corners sloped
 				v.co.x *= 1.0 - 0.12 * max(0.0, min(1.0, (0.88 - v.co.z) / 0.16))
-				v.co.z -= 0.025 * min(1.0, abs(v.co.x) / xm) ** 2 * max(0.0, min(1.0, (v.co.z - 0.9) / 0.08))
+				v.co.z -= 0.04 * min(1.0, abs(v.co.x) / xm) ** 2 * max(0.0, min(1.0, (v.co.z - 0.9) / 0.08))
 			print("back rounded", lod, len(back), "trunk", len(trunk), "xm", round(xm, 3), "ym", round(ym, 3))
 		# military: the four front mag pouches are a few pixels of smear; rebuild them on the clean tiles
 		n = B.delete_faces(lambda f: all(v.co.y < -0.07 and 0.585 < v.co.z < 0.715 and abs(v.co.x) < 0.14 for v in f.verts))
