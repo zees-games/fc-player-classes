@@ -118,6 +118,13 @@ def paint_strip(rng):
 		cord[yy_ + 3:yy_ + 4, :] *= 1.4
 		for xx_ in range(6, CELL, 16):   # the slots between the tacks
 			cord[yy_:yy_ + 3, xx_:xx_ + 2] *= 1.6
+	# a flat navy block at 2.4 m (FC judge 2026-12-17, #22491): broad light and dark wear patches and a dark binding round
+	# every panel's edge, so the carrier's boxes read as sewn panels with shading of their own under the side's tint
+	cord *= (0.82 + 0.36 * noise(rng, CELL, CELL, 3))[:, :, None]
+	gy, gx = np.mgrid[0:CELL, 0:CELL]
+	edge = np.minimum(np.minimum(gy, CELL - 1 - gy), np.minimum(gx, CELL - 1 - gx))
+	cord[edge < 7] *= 0.5
+	cord[(edge >= 7) & (edge < 9)] *= 1.35
 	tiles["cordura"] = np.clip(cord, 0, 1)
 	pouch = fabric(rng, (0.30, 0.31, 0.19), 0.18, 3, 0.35)
 	tiles["olive"] = pouch
@@ -635,9 +642,22 @@ def head_mil(B, lod):
 	n = B.delete_faces(dead)
 	print("cap faces removed", lod, n)
 	band = [f for f in B.bm.faces if (B.top_bone(f.verts[0]) or "") == "Head" and f.calc_center_median().z > 0.93 and not warm(f)]
-	if band:   # the kit's pale cap rim left a white band under the shell: it goes onto the shell tile
-		B.retex(band, "shell", 0.5)
-	print("rim band faces", lod, len(band))
+	# the band's faces across the brow and eyes, below the shell's front rim, are face, not helmet: dyed half way they read as
+	# a white band across the eyes under a pale FFA side (FC judge 2026-12-17, #22490); they take the face's own skin, undyed
+	brow = {f for f in band if f.normal.y < -0.3 and f.calc_center_median().z < 0.975}
+	band = [f for f in band if f not in brow]
+	if band:   # the kit's pale cap rim left a white band under the shell: it goes onto the shell tile, undyed (at 0.5 the rest of
+		B.retex(band, "shell", 0.0)   # the band, round to the nape below the rim, went pale under a pale FFA side: #22490)
+	face = [l[B.uv].uv.copy() for f in B.bm.faces if (B.top_bone(f.verts[0]) or "") == "Head" and warm(f)
+		and 0.93 < f.calc_center_median().z < 0.975 and f.normal.y < -0.3 for l in f.loops]
+	if brow and face:
+		face.sort(key=lambda u: (u.x, u.y))
+		for f in brow:
+			for l in f.loops:
+				l[B.uv].uv = face[len(face) // 2]
+				c = l[B.col]
+				l[B.col] = (0.0, c[1], c[2], c[3])
+	print("rim band faces", lod, len(band), "brow to skin", len(brow), len(face))
 	seg, rings = (18, 12) if lod == 0 else (12, 8) if lod == 1 else (8, 6)
 	hc = Vector((0, -0.008, 1.0))
 
@@ -753,6 +773,11 @@ def body_parts(B, lod):
 		B.box((0, -0.1175, 0.9), (0.16, 0.012, 0.13), "Torso", "plate", bevel=0.005, seg=2 if lod < 2 else 1)   # ceramic plate insert, standing proud
 		if lod < 2:
 			B.box((0, 0.136, 0.9), (0.2, 0.026, 0.2), "Torso", "cordura", bevel=0.01, dye=0.08, seg=2)   # back plate carrier
+			# the back panel: MOLLE rails and a low admin pouch either side, so it is not one flat block (FC judge, #22491)
+			for zz in (0.83, 0.865):
+				B.box((0, 0.1505, zz), (0.19, 0.004, 0.011), "Torso", "webbing", bevel=0.001, seg=1)
+			for sx in (-1, 1):
+				pouch(B, (sx * 0.06, 0.158, 0.845), (0.05, 0.022, 0.05), "Torso", "cflap", "cordura", dye=0.04, lod=lod)
 		if lod < 2:
 			for zz in (0.835, 0.955):   # MOLLE rails above and below the plate: panel lines on the carrier
 				B.box((0, -0.1145, zz), (0.2, 0.004, 0.012), "Torso", "webbing", bevel=0.001, seg=1)
@@ -773,7 +798,13 @@ def body_parts(B, lod):
 			B.mark(B.cyl((sx * 0.235, 0.037, 0.917), 0.057, 0.036, "UpperArm." + side, "band", axis="X", seg=(12, 10, 8)[lod]))
 		# a domed patch (half an ellipsoid on the back carrier), not a flat box: the flat face read as an unshaded sticker (judge D5).
 		# Every LOD: the low tier draws LOD2 at the judge's 2.4 m and showed no side from behind (FC judge, round 27)
-		B.mark(B.ellipsoid((0, 0.1485, 0.95), (0.058, 0.011, 0.027), "Torso", "band", 12, 8, keep=lambda p: p.y > 0.1478))   # full sphere on every LOD: fewer rings cut the dome to a strip
+		# 0.011 deep it still read as a sticker (2026-12-17, #22491): a prouder dome in a dark webbing frame that casts its own edge
+		B.mark(B.ellipsoid((0, 0.1455, 0.95), (0.06, 0.02, 0.03), "Torso", "band", 12, 8, keep=lambda p: p.y > 0.1478))   # full sphere on every LOD: fewer rings cut the dome to a strip
+		if lod < 2:
+			for zz in (0.917, 0.983):
+				B.box((0, 0.1515, zz), (0.13, 0.008, 0.008), "Torso", "webbing", bevel=0.001, seg=1)
+			for sx in (-1, 1):
+				B.box((sx * 0.063, 0.1515, 0.95), (0.008, 0.008, 0.074), "Torso", "webbing", bevel=0.001, seg=1)
 	else:
 		# military: from behind the jacket read as a box against narrow hips (judge D5): round the back's corners in toward the
 		# spine and ease the lower back in a little, so the trunk tapers to the belt. Only the trunk's own back half moves.
@@ -804,7 +835,8 @@ def body_parts(B, lod):
 		# side marker in the side's full colour on the upper back (the armbands are in military_arms, the helmet band in head_mil); on
 		# every LOD: the low tier draws LOD2 at 2.4 m and the back showed no side (FC judge, round 27 D2)
 		# the full 12x8 sphere on every LOD (about 40 kept vertices): at 8x5 the keep cut left only a thin strip of the dome
-		B.mark(B.ellipsoid((0, 0.09, 0.83), (0.054, 0.016, 0.028), "Torso", "band", 12, 8, keep=lambda p: p.y > 0.0985))   # domed clear of the jacket (0.093-0.099 here; at 0.81 it sank in and read as a dark smudge or nothing: FC judge)
+		B.mark(B.ellipsoid((0, 0.085, 0.83), (0.07, 0.025, 0.04), "Torso", "band", 12, 8, keep=lambda p: p.y > 0.093))   # domed clear of the jacket (0.093-0.099 here; at 0.81 it sank in and read as a dark smudge or nothing: FC judge)
+		# at 0.054 x 0.028 it was a few pixels between the shoulder blades and the judge found no side colour on the back (2026-12-17, #22490): bigger and prouder
 
 
 def export(out):
