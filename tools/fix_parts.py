@@ -145,8 +145,10 @@ def paint_strip(rng):
 	tiles["cflap"] = stitch_border(fabric(rng, (0.22, 0.225, 0.2), 0.2, 2, 0.5), 8, (0.3, 0.3, 0.27))
 	tiles["tan"] = fabric(rng, (0.42, 0.34, 0.22), 0.15, 3, 0.35)
 	tiles["plate"] = np.clip(np.array((0.26, 0.27, 0.25))[None, None, :] * (0.8 + 0.4 * noise(rng, CELL, CELL, 8))[:, :, None], 0, 1)
-	cam = noise(rng, CELL, CELL, 14)
-	cam2 = noise(rng, CELL, CELL, 30)
+	# the uniform's camo at about half the old blot size (14/30 px): the vest back read as a coarse woodland next to the fine
+	# trousers (FC judge, round 27 D4); sleeves, helmet and vest share it, so they stay one print
+	cam = noise(rng, CELL, CELL, 8)
+	cam2 = noise(rng, CELL, CELL, 16)
 	camo = np.ones((CELL, CELL, 3)) * np.array((0.20, 0.25, 0.12))
 	camo[cam > 0.56] = (0.31, 0.24, 0.13)
 	camo[(cam2 < 0.42) & (cam < 0.56)] = (0.09, 0.12, 0.07)
@@ -769,9 +771,9 @@ def body_parts(B, lod):
 		# side markers in the side's full colour: an armband on each upper arm (over the kit's arm, about 0.05 round) and a back patch
 		for sx, side in ((1, "L"), (-1, "R")):
 			B.mark(B.cyl((sx * 0.235, 0.037, 0.917), 0.057, 0.036, "UpperArm." + side, "band", axis="X", seg=(12, 10, 8)[lod]))
-		if lod < 2:
-			# a domed patch (half an ellipsoid on the back carrier), not a flat box: the flat face read as an unshaded sticker (judge D5)
-			B.mark(B.ellipsoid((0, 0.1485, 0.95), (0.058, 0.011, 0.027), "Torso", "band", 12, 8, keep=lambda p: p.y > 0.1478))
+		# a domed patch (half an ellipsoid on the back carrier), not a flat box: the flat face read as an unshaded sticker (judge D5).
+		# Every LOD: the low tier draws LOD2 at the judge's 2.4 m and showed no side from behind (FC judge, round 27)
+		B.mark(B.ellipsoid((0, 0.1485, 0.95), (0.058, 0.011, 0.027), "Torso", "band", 12, 8, keep=lambda p: p.y > 0.1478))   # full sphere on every LOD: fewer rings cut the dome to a strip
 	else:
 		# military: from behind the jacket read as a box against narrow hips (judge D5): round the back's corners in toward the
 		# spine and ease the lower back in a little, so the trunk tapers to the belt. Only the trunk's own back half moves.
@@ -799,8 +801,10 @@ def body_parts(B, lod):
 				B.box((sx * 0.014, y0, 0.935), (0.008, 0.003, 0.05), "Torso", "skin", rot=(0, math.radians(sx * 22), 0), bevel=0.0005, seg=1)
 		for x in (-0.096, -0.032, 0.032, 0.096):
 			pouch(B, (x, -0.088, 0.662), (0.058, 0.046, 0.104), "Torso", "flap", "camo_f", dye=0.2, lod=lod)
-		if lod < 2:   # side marker in the side's full colour on the upper back (the armbands are in military_arms, the helmet band in head_mil)
-			B.mark(B.ellipsoid((0, 0.09, 0.83), (0.054, 0.016, 0.028), "Torso", "band", 12, 8, keep=lambda p: p.y > 0.0985))   # domed clear of the jacket (0.093-0.099 here; at 0.81 it sank in and read as a dark smudge or nothing: FC judge)
+		# side marker in the side's full colour on the upper back (the armbands are in military_arms, the helmet band in head_mil); on
+		# every LOD: the low tier draws LOD2 at 2.4 m and the back showed no side (FC judge, round 27 D2)
+		# the full 12x8 sphere on every LOD (about 40 kept vertices): at 8x5 the keep cut left only a thin strip of the dome
+		B.mark(B.ellipsoid((0, 0.09, 0.83), (0.054, 0.016, 0.028), "Torso", "band", 12, 8, keep=lambda p: p.y > 0.0985))   # domed clear of the jacket (0.093-0.099 here; at 0.81 it sank in and read as a dark smudge or nothing: FC judge)
 
 
 def export(out):
