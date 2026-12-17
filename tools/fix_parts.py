@@ -484,6 +484,7 @@ def main():
 		body_parts(B, lod)
 		if BODY == "military":
 			military_arms(B, lod)
+		palm_to_forearm(B, lod)
 		B.finish()
 	export(OUT)
 
@@ -657,6 +658,29 @@ def head_mil(B, lod):
 			for l in f.loops:
 				l[B.uv].uv = uv0
 	print("neck jaw uvs", lod, len(jaw))
+
+
+def palm_to_forearm(B, lod):
+	"""The palm rides the forearm, as on the kit's own bodies. kit_rig mapped Mixamo's Hand onto Middle1, the
+	middle finger's root, so the support-hand wrap, which curls Middle1 by up to 1.75 rad, folded the whole palm
+	down at the wrist and the left hand hung open under the AK's handguard (FC judge, swat D1). LOD0 moves all of
+	Middle1's weight to LowerArm; LOD1/LOD2 (core skeleton, fingers merged into Middle1) keep Middle1 only past the
+	knuckles, so the finger block still closes about the gun."""
+	arm = B.ob.find_armature()
+	moved = 0
+	for side in ("L", "R"):
+		m1, fa = B.vg.get("Middle1." + side), B.vg.get("LowerArm." + side)
+		if m1 is None or fa is None:
+			continue
+		knuckle = abs((B.ob.matrix_world.inverted() @ arm.matrix_world @ arm.data.bones["Middle2." + side].head_local).x) if arm else 9.0
+		for v in B.bm.verts:
+			w = v[B.dl]
+			if m1 not in w or (lod > 0 and abs(v.co.x) >= knuckle):
+				continue
+			w[fa] = w.get(fa, 0.0) + w[m1]
+			del w[m1]
+			moved += 1
+	print("palm verts to forearm", lod, moved, "knuckle x", round(knuckle, 3))
 
 
 def military_arms(B, lod):
