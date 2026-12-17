@@ -7,9 +7,9 @@
 			"id": "gamemann/fc-player-classes",
 			"into": "assets/models",
 			"kind": "store",
-			"manifest_sha256": "a3a6552dcef27d52e338a3183095550c3b009ee76a159e4543a4af0ee9c6c7ef",
+			"manifest_sha256": "de0bef481e91071111951d1152fab77b42018f660c1e6b77c80b85c8e7b99776",
 			"optional": false,
-			"version": "0.1.2-dev.28"
+			"version": "0.1.2-dev.29"
 		}
 	]
 }

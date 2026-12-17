@@ -65,6 +65,20 @@ def stitch_border(img, inset, col, dash=5):
 	return img
 
 
+def band_tile(rng):
+	"""The side markers' cloth. The team shader draws a marker as the side colour times 0.75 + 2.5 x luma, clamped to
+	0.75-1.1, so only luma 0-0.14 shows: the old 0.13 fabric sat on the clamp and the back patch read as a flat red
+	sticker (FC judge, fc_swat D3). This one spans that range: a dark woven field lit from the top, a lighter raised rim
+	and dark stitching inside it."""
+	yy, xx = np.mgrid[0:CELL, 0:CELL]
+	g = fabric(rng, (0.065, 0.065, 0.058), 0.45, 3, 0.4)
+	g = g * (1.35 - 0.7 * yy / CELL)[:, :, None]   # top lit, bottom in shade
+	edge = np.minimum(np.minimum(xx, CELL - 1 - xx), np.minimum(yy, CELL - 1 - yy))
+	g[edge < 7] = g[edge < 7] * 0.4 + np.array((0.12, 0.12, 0.11)) * 0.6   # raised rim catches the light
+	g[(edge >= 7) & (edge < 9)] *= 0.35   # the rim's inner edge in shadow
+	return stitch_border(np.clip(g, 0, 1), 4, (0.0, 0.0, 0.0), 4)
+
+
 def glove_tile(rng):
 	"""Dark coyote tactical glove (a tan one read as a gold object held at the hip: FC judge), back of the hand upward in the tile: knuckle pads, finger seams, stitching, a cuff band and a velcro strap."""
 	g = fabric(rng, (0.2, 0.175, 0.135), 0.15, 3, 0.3)
@@ -151,7 +165,7 @@ def paint_strip(rng):
 	if BODY == "swat":
 		tiles.pop("camo")   # military helmet and sleeves only
 	# side markers (armbands, helmet band, back patch): drawn in the side's full colour over this fabric's shading (vertex blue 0)
-	tiles["band"] = stitch_border(fabric(rng, (0.13, 0.13, 0.11), 0.15, 3, 0.3), 6, (0.07, 0.07, 0.06))
+	tiles["band"] = band_tile(rng)
 	tiles["glove"] = glove_tile(rng)
 	fc = np.ones((CELL, CELL, 3)) * np.array((0.64, 0.53, 0.47))[None, None, :]
 	fc = fc * (0.94 + 0.12 * noise(rng, CELL, CELL, 20))[:, :, None]
