@@ -105,16 +105,19 @@ def paint_strip(rng):
 	strip = np.zeros((STRIP, 1024, 3), dtype=np.float32)
 	tiles = {}
 	tiles["hood"] = fabric(rng, (0.11, 0.11, 0.12), 0.25, 3, 0.4)
-	skin = np.array((0.74, 0.55, 0.44))[None, None, :] * (0.94 + 0.12 * noise(rng, CELL, CELL, 24))[:, :, None]
+	# the face's own tone, not the old pale tile: a SWAT brow, nose and cheeks at 0.74 read as white planes under the helmet and
+	# the military collar V as a white V (FC judge 2026-12-17, round 31); the skin fill in the team shader lifts it further
+	skin = np.array((0.56, 0.41, 0.32))[None, None, :] * (0.94 + 0.12 * noise(rng, CELL, CELL, 24))[:, :, None]
 	tiles["skin"] = np.clip(skin, 0, 1)
 	h = np.array((0.15, 0.16, 0.135))[None, None, :] * (0.85 + 0.3 * noise(rng, CELL, CELL, 6))[:, :, None]
 	h = h * (0.9 + 0.2 * rng.random((CELL, CELL)))[:, :, None]
 	tiles["shell"] = np.clip(h, 0, 1)
 	m = np.array((0.11, 0.11, 0.12))[None, None, :] * (0.8 + 0.4 * noise(rng, CELL, CELL, 5))[:, :, None]
 	tiles["metal"] = np.clip(m, 0, 1)
-	cord = fabric(rng, (0.25, 0.26, 0.22), 0.3, 4, 0.22)   # ranger grey-green: a near-black carrier lost its detail in shade (FC judge)
+	# 0.25 still drew near-black (about 0.05 linear) and read as a flat navy block in shade (round 31): lifted to 0.34
+	cord = fabric(rng, (0.34, 0.35, 0.30), 0.3, 4, 0.22)   # ranger grey-green: a near-black carrier lost its detail in shade (FC judge)
 	for yy_ in range(10, CELL, 21):   # MOLLE webbing rows, so the vest reads as a carrier and not as stripes
-		cord[yy_:yy_ + 3, :] *= 0.45
+		cord[yy_:yy_ + 3, :] *= 0.6
 		cord[yy_ + 3:yy_ + 4, :] *= 1.4
 		for xx_ in range(6, CELL, 16):   # the slots between the tacks
 			cord[yy_:yy_ + 3, xx_:xx_ + 2] *= 1.6
@@ -123,7 +126,7 @@ def paint_strip(rng):
 	cord *= (0.82 + 0.36 * noise(rng, CELL, CELL, 3))[:, :, None]
 	gy, gx = np.mgrid[0:CELL, 0:CELL]
 	edge = np.minimum(np.minimum(gy, CELL - 1 - gy), np.minimum(gx, CELL - 1 - gx))
-	cord[edge < 7] *= 0.5
+	cord[edge < 7] *= 0.62
 	cord[(edge >= 7) & (edge < 9)] *= 1.35
 	tiles["cordura"] = np.clip(cord, 0, 1)
 	pouch = fabric(rng, (0.30, 0.31, 0.19), 0.18, 3, 0.35)
@@ -176,14 +179,14 @@ def paint_strip(rng):
 	# side markers (armbands, helmet band, back patch): drawn in the side's full colour over this fabric's shading (vertex blue 0)
 	tiles["band"] = band_tile(rng)
 	tiles["glove"] = glove_tile(rng)
-	fc = np.ones((CELL, CELL, 3)) * np.array((0.64, 0.53, 0.47))[None, None, :]
+	fc = np.ones((CELL, CELL, 3)) * np.array((0.52, 0.40, 0.33))[None, None, :]   # 0.64 read as a white plane in the eye band (round 31)
 	fc = fc * (0.94 + 0.12 * noise(rng, CELL, CELL, 20))[:, :, None]
 	fy_, fx_ = np.mgrid[0:CELL, 0:CELL]
 	def blob(cx, cy, rx, ry, col, k):
 		m = np.clip(1.0 - np.hypot((fx_ - cx) / rx, (fy_ - cy) / ry), 0, 1)[:, :, None] * k
 		return col, m
 	for cx, cy, rx, ry, col, k in ((38, 82, 18, 5, (0.22, 0.12, 0.09), 0.9), (90, 82, 18, 5, (0.22, 0.12, 0.09), 0.9),  # brows
-			(38, 70, 8, 5, (0.80, 0.74, 0.68), 0.7), (90, 70, 8, 5, (0.80, 0.74, 0.68), 0.7),   # eye whites
+			(38, 70, 8, 5, (0.66, 0.61, 0.56), 0.7), (90, 70, 8, 5, (0.66, 0.61, 0.56), 0.7),   # eye whites
 			(38, 70, 5, 5, (0.28, 0.2, 0.12), 1.0), (90, 70, 5, 5, (0.28, 0.2, 0.12), 1.0),   # irises
 			(64, 50, 6, 18, (0.45, 0.28, 0.22), 0.55), (64, 38, 12, 4, (0.38, 0.2, 0.17), 0.6),  # nose bridge shade, nostrils
 			(64, 20, 16, 4, (0.45, 0.17, 0.15), 0.9), (64, 8, 40, 7, (0.35, 0.25, 0.2), 0.45), (64, 118, 70, 22, (0.40, 0.30, 0.24), 0.7)):  # forehead under the rim   # mouth, jaw shade
@@ -212,6 +215,13 @@ def grow_atlas(me_list, mat):
 		lift = np.clip((med * 1.2 + (w - med) * 1.9 + 0.01) * np.array((0.95, 0.96, 0.88)), 0, 1)   # less lift and less blue: the face read pink, then a pale mask at 3-4 m (FC judge)
 		lum = lift.mean(axis=1, keepdims=True)
 		px[..., :3][warm] = np.clip(lum + (lift - lum) * 0.6, 0, 1)   # desaturated: skin, not orange   # keep the kit's own shading, stretched: not a flat orange
+	if BODY == "swat":
+		# the kit's carrier, belt and trousers sit at 0.15-0.2 (near black in linear light): the lower carrier read as a flat navy
+		# panel at 2.4 m in shade (FC judge 2026-12-17, round 31). Lift the dark, non-warm gear; the face and gloves are not touched
+		r_, g_, b_ = px[..., 0], px[..., 1], px[..., 2]
+		warm = (r_ - g_ > 0.035) & (g_ - b_ > 0.015)
+		dark = ~warm & ((r_ + g_ + b_) / 3 < 0.45)
+		px[..., :3][dark] = np.clip(px[..., :3][dark] * 1.35 + 0.02, 0, 1)
 	rng = np.random.default_rng(7)
 	strip = paint_strip(rng)
 	H2 = H + STRIP
@@ -559,15 +569,19 @@ def ease_dye(B):
 	if BODY == "military":
 		# the kit's upper chest and collar (front, above the chest pass) read as a flat navy patch with torn skin: the uniform's camo
 		for f in B.bm.faces:
-			if f in chest or (B.top_bone(f.verts[0]) or "") != "Torso":
+			bone = B.top_bone(f.verts[0]) or ""
+			if f in chest or not (bone == "Torso" or bone.startswith(("Shoulder.", "UpperArm."))):
 				continue
 			c = f.calc_center_median()
 			x, y = B.uv_px(f)
 			x, y = int(x) % B.W, int(y) % B.H
 			r, g, b = arr[y, x, :3]
-			front = f.normal.y < -0.2 and abs(c.x) < 0.1
+			front = bone == "Torso" and f.normal.y < -0.2 and abs(c.x) < 0.1
 			bare = r - g > 0.03 and g - b > 0.01 and abs(c.x) < 0.17   # the kit's bare shoulders round the collar
-			if 0.85 <= c.z <= 0.97 and (front or bare) and not (630 <= x <= 880 and 262 <= y <= 768):
+			# the kit's bare skin on the shoulder and upper-arm bones behind the neck (down to 0.8) read as a pale V and a pale patch
+			# on the low tier's LOD2 (FC judge 2026-12-17): the Torso-only pass left them
+			lo = 0.85 if bone == "Torso" else 0.8
+			if lo <= c.z <= 0.97 and (front or bare) and not (630 <= x <= 880 and 262 <= y <= 768):
 				collar.append(f)
 		print("collar faces", len(collar))
 		if collar:
