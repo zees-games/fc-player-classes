@@ -7,9 +7,12 @@
 			"id": "gamemann/fc-player-classes",
 			"into": "assets/models",
 			"kind": "store",
-			"manifest_sha256": "0709882475219a821424b23973e3d23479a824b5fd05ef57f45d8daeab7c24d5",
+			"manifest_sha256": "7e95a37bc72ae06a3e5834a5a2399d6395a5be8c6be853e75a6c1f682dd0792a",
+			"manifest_sha256_by_origin": {
+				"https://dev.dotgames.org/content": "7e95a37bc72ae06a3e5834a5a2399d6395a5be8c6be853e75a6c1f682dd0792a"
+			},
 			"optional": false,
-			"version": "0.1.2-dev.35"
+			"version": "0.1.2"
 		}
 	]
 }
