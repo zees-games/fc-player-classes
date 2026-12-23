@@ -175,18 +175,36 @@ def eye_tiles(rng, tiles, body):
 	tiles["plate"] = np.clip(np.array((0.26, 0.27, 0.25))[None, None, :] * (0.8 + 0.4 * noise(rng, CELL, CELL, 8))[:, :, None], 0, 1)
 
 
+def camo_print(rng, h, w):
+	"""The military uniform's woodland print, h by w texels, float RGB."""
+	cam = noise(rng, h, w, 8)
+	cam2 = noise(rng, h, w, 16)
+	camo = np.ones((h, w, 3)) * np.array((0.20, 0.25, 0.12))
+	camo[cam > 0.56] = (0.31, 0.24, 0.13)
+	camo[(cam2 < 0.42) & (cam < 0.56)] = (0.12, 0.15, 0.09)   # dark and pale kept close: black beside tan speckled at 3 m (FC judge)
+	camo[cam < 0.30] = (0.34, 0.33, 0.20)
+	return np.clip(camo * (0.94 + 0.12 * rng.random((h, w)))[:, :, None], 0, 1)
+
+
+def military_kit(px):
+	"""Repaint the military kit's own trousers and boots in its atlas (float RGB, bottom-up, 1024 square), in place.
+
+	Trousers: a flat digital print beside the woodland jacket read as two sets (FC judge); their islands have the camo tile's texel
+	scale, so the jacket's print goes straight over them. Boots: laces, seams and sole edge are painted at under 3% brightness and
+	drew as a black mass in full sun; they are lifted over a dark leather."""
+	rng = np.random.default_rng(11)   # its own draws: the strip's tiles stay as published
+	px[512:, :231] = camo_print(rng, 512, 231) * (0.9 + 0.2 * noise(rng, 512, 231, 40))[:, :, None]
+	boots = px[512:, 231:512]
+	h, w = boots.shape[:2]
+	leather = np.array((0.12, 0.105, 0.09)) * (0.86 + 0.28 * noise(rng, h, w, 5))[:, :, None]
+	px[512:, 231:512] = leather + np.clip(boots.mean(axis=2, keepdims=True) * 2.6, 0, 0.18)
+
+
 def camo_tiles(rng, tiles, body):
 	"""The military uniform's camo."""
 	# the uniform's camo at about half the old blot size (14/30 px): the vest back read as a coarse woodland next to the fine
 	# trousers (FC judge, round 27 D4); sleeves, helmet and vest share it, so they stay one print
-	cam = noise(rng, CELL, CELL, 8)
-	cam2 = noise(rng, CELL, CELL, 16)
-	camo = np.ones((CELL, CELL, 3)) * np.array((0.20, 0.25, 0.12))
-	camo[cam > 0.56] = (0.31, 0.24, 0.13)
-	camo[(cam2 < 0.42) & (cam < 0.56)] = (0.12, 0.15, 0.09)   # dark and pale kept close: black beside tan speckled at 3 m (FC judge)
-	camo[cam < 0.30] = (0.34, 0.33, 0.20)
-	camo = camo * (0.94 + 0.12 * rng.random((CELL, CELL)))[:, :, None]
-	tiles["camo"] = np.clip(camo, 0, 1)
+	tiles["camo"] = camo_print(rng, CELL, CELL)
 	noise(rng, CELL, CELL, 4), noise(rng, CELL, CELL, 8)   # unused draws: they keep every later tile as it was published
 	if body == "military":
 		tiles.pop("eye")   # unused on this body: the strip is full

@@ -19,7 +19,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from parts_tiles import CELL, STRIP, lift_black_cloth, paint_strip, tile
+from parts_tiles import CELL, STRIP, lift_black_cloth, military_kit, paint_strip, tile
 from parts_builder import CAMO_SPAN, Builder
 from side_markers import back_patch, sleeve_band
 
@@ -40,6 +40,7 @@ def grow_atlas(me_list, mat):
 		lift = np.clip((med * 1.2 + (w - med) * 1.9 + 0.01) * np.array((0.95, 0.96, 0.88)), 0, 1)   # less lift and less blue: the face read pink, then a pale mask at 3-4 m (FC judge)
 		lum = lift.mean(axis=1, keepdims=True)
 		px[..., :3][warm] = np.clip(lum + (lift - lum) * 0.6, 0, 1)   # desaturated: skin, not orange   # keep the kit's own shading, stretched: not a flat orange
+		military_kit(px[..., :3])
 	else:
 		px[..., :3] = lift_black_cloth(px[..., :3])
 	rng = np.random.default_rng(7)
@@ -321,6 +322,21 @@ def shows_skin(B, arr, f):
 	return False
 
 
+def heel_leather(B, arr):
+	"""The kit's bare feet poked through the coarse boots as pink patches at the heel: those faces take the boots' own leather."""
+	lum = arr[STRIP + 512:, 231:512, :3].sum(axis=2)
+	y, x = np.unravel_index(np.argmin(np.abs(lum - np.median(lum))), lum.shape)
+	n = 0
+	for f in B.bm.faces:
+		u, v = B.uv_px(f)
+		bones = {(B.top_bone(w) or "").split(".")[0] for w in f.verts}
+		if u < 512 and STRIP <= v < STRIP + 512 and bones & {"Foot", "Toe", "LowerLeg"} and shows_skin(B, arr, f):
+			n += 1
+			for l in f.loops:
+				l[B.uv].uv = ((231 + x + 0.5) / B.W, (STRIP + 512 + y + 0.5) / B.H)
+	print("heel skin faces", n)
+
+
 def ease_dye(B):
 	"""The team dye took the vest and the boots to a flat navy: keep part of the material (vertex red is how far the dye may go)."""
 	pimg = [n for n in bpy.data.materials["team_atlas"].node_tree.nodes if n.type == "TEX_IMAGE"][0].image
@@ -356,6 +372,12 @@ def ease_dye(B):
 	chest = chest + collar
 	if BODY == "military":
 		ease_vest(B, arr, chest)
+		seat = [f for f in B.bm.faces if f not in chest and {B.top_bone(v) or "" for v in f.verts} & {"Hips", "UpperLeg.L", "UpperLeg.R"}
+			and B.uv_px(f)[0] < 512 and STRIP <= B.uv_px(f)[1] < STRIP + 512 and shows_skin(B, arr, f)]   # the kit's skin quarter only
+		print("seat skin faces", len(seat))
+		if seat:   # the kit's body under the trousers showed as a pink patch on the coarse seat
+			B.retex(seat, "camo", 0.1)
+		heel_leather(B, arr)
 	skin = set()   # the kit's skin on the head takes no team dye (the red side tinted faces pink: FC judge, TDM)
 	for f in B.bm.faces:
 		if all((B.top_bone(v) or "") == "Head" for v in f.verts):
@@ -421,10 +443,9 @@ def head_mil(B, lod):
 	face = [l[B.uv].uv.copy() for f in B.bm.faces if (B.top_bone(f.verts[0]) or "") == "Head" and warm(f)
 		and 0.93 < f.calc_center_median().z < 0.975 and f.normal.y < -0.3 for l in f.loops]
 	if brow and face:
-		uv0 = mid_skin(face)
 		for f in brow:
 			for l in f.loops:
-				l[B.uv].uv = uv0
+				l[B.uv].uv = mid_skin(face)
 				c = l[B.col]
 				l[B.col] = (0.0, c[1], c[2], c[3])
 	print("rim band faces", lod, len(band), "brow to skin", len(brow), len(face))
@@ -432,7 +453,7 @@ def head_mil(B, lod):
 	B.ellipsoid(hc, (0.068, 0.081, 0.075), "Head", "camo", seg + 4, rings + 2,
 		keep=lambda p: p.z > rim(p), edge=rim, thickness=-0.005 if lod < 2 else 0.0, dye=0.5)
 	# side marker: a band in the side's full colour round the shell above its rim (TDM sides did not read at distance: FC judge)
-	B.ring(hc, (0.068, 0.081, 0.075), lambda p: rim(p) + 0.008, 0.016, "Head", "band", (32, 24, 16)[lod])
+	B.ring(hc, (0.068, 0.081, 0.075), lambda p: rim(p) + 0.008, 0.016, "Head", "band", (32, 24, 16)[lod], out=(1.014, 1.018, 1.026)[lod])   # just clear of the shell's facets: 1.03 read as a cap's peak
 	if lod < 2:
 		for sx in (-1, 1):
 			B.box((sx * 0.0555, -0.012, 0.952), (0.004, 0.016, 0.04), "Head", "webbing", rot=(0, math.radians(-sx * 6), 0), bevel=0.001, seg=1)
