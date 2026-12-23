@@ -19,7 +19,9 @@ How a class body goes from a source model to the CDN. The source models are priv
 | Check everything, including the staged files | `python3 tools/models.py check --files` |
 | Publish to the store and rewrite `content.lock.json` | `tools/publish.sh <version> --token-file <creator token>` |
 
-`tools/publish.sh` runs the check first, then gs-cloud's `publish_pack.sh` (set `GS_CLOUD` when gs-cloud is not beside this repo). Use `X.Y.Z-dev.N` versions on the dev site. Commit `classes.json` and `content.lock.json` together.
+`stage` also runs `tools/fix_fingers.py`: the kit skeleton has no ring finger, so prepared bodies skin it (and every finger at LOD1 and LOD2) to the palm bone, which never curls.
+
+`tools/publish.sh` runs the check and `fix_fingers.py --check` first, then gs-cloud's `publish_pack.sh` (set `GS_CLOUD` when gs-cloud is not beside this repo). Use `X.Y.Z-dev.N` versions on the dev site. Commit `classes.json` and `content.lock.json` together.
 
 ## 3. How Fatal Contact uses them
 
