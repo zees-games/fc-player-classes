@@ -98,23 +98,23 @@ def lift_black_cloth(rgb):
 
 
 def glove_tile(rng):
-	"""Dark coyote tactical glove (a tan one read as a gold object held at the hip: FC judge), back of the hand upward in the tile: knuckle pads, finger seams, stitching, a cuff band and a velcro strap."""
-	g = fabric(rng, (0.2, 0.175, 0.135), 0.15, 3, 0.3)
+	"""Coyote tactical glove, between a tan one (read as a gold object held at the hip: FC judge) and a dark one (no lighter than the rifle, so the hands were lost on it), back of the hand upward in the tile: knuckle pads, finger seams, stitching, a cuff band and a velcro strap."""
+	g = fabric(rng, (0.34, 0.29, 0.215), 0.15, 3, 0.3)
 	yy, xx = np.mgrid[0:CELL, 0:CELL]
 	for k in range(4):                                  # four knuckle pads, dark rubber with a highlight
 		cx = 22 + k * 28
 		d = np.hypot((xx - cx) / 12.0, (yy - 92) / 9.0)
-		g[d < 1.0] = np.array((0.17, 0.14, 0.11)) * (1.25 - 0.4 * d[d < 1.0])[:, None]
-		g[(d > 0.95) & (d < 1.2)] = (0.24, 0.2, 0.15)
+		g[d < 1.0] = np.array((0.26, 0.22, 0.165)) * (1.25 - 0.4 * d[d < 1.0])[:, None]
+		g[(d > 0.95) & (d < 1.2)] = (0.38, 0.32, 0.23)
 	for k in range(1, 4):                                # finger seams
 		g[40:78, k * 28 + 8:k * 28 + 10] *= 0.45
 	g[70:76, :] = g[70:76, :] * 0.5                      # finger/palm seam
-	g[28:44, :] = np.array((0.15, 0.135, 0.11)) * (0.85 + 0.3 * noise(rng, 16, CELL, 4))[:, :, None]   # cuff band
-	g[44:56, 30:98] = (0.12, 0.12, 0.1)                  # velcro strap
+	g[28:44, :] = np.array((0.24, 0.21, 0.16)) * (0.85 + 0.3 * noise(rng, 16, CELL, 4))[:, :, None]   # cuff band
+	g[44:56, 30:98] = (0.19, 0.18, 0.14)                  # velcro strap
 	for x in range(0, CELL, 6):                          # stitching
-		g[26:27, x:x + 3] = (0.36, 0.33, 0.27)
-		g[44:45, x:x + 3] = (0.36, 0.33, 0.27)
-		g[110:111, x:x + 3] = (0.36, 0.33, 0.27)
+		g[26:27, x:x + 3] = (0.5, 0.45, 0.35)
+		g[44:45, x:x + 3] = (0.5, 0.45, 0.35)
+		g[110:111, x:x + 3] = (0.5, 0.45, 0.35)
 	return np.clip(g, 0, 1)
 
 
