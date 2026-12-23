@@ -424,8 +424,7 @@ def swat_head(B, lod):
 		B.box((0, -0.0375, 1.075), (0.018, 0.016, 0.034), "Head", "hood", rot=(math.radians(-20), 0, 0), bevel=0.004, seg=1)   # nose
 		B.box((0, -0.028, 1.036), (0.04, 0.026, 0.02), "Head", "metal", bevel=0.003, seg=1)   # mouth vent, its back inside the balaclava
 		B.ellipsoid(Vector((0, -0.036, 1.003)), (0.031, 0.014, 0.016), "Head", "hood", 10, 6)   # rounded chin, narrower than the jaw
-		for sx in (-1, 1):   # cheekbones and jaw: the face narrows from the cheek to the chin instead of a block
-			B.ellipsoid(Vector((sx * 0.037, -0.03, 1.078)), (0.018, 0.016, 0.014), "Head", "skin", 8, 5)
+		for sx in (-1, 1):   # jaw: the face narrows to the chin instead of a block. No skin cheek balls: they stuck out of the balaclava
 			B.ellipsoid(Vector((sx * 0.034, -0.024, 1.03)), (0.016, 0.02, 0.03), "Head", "hood", 8, 6)   # jaw: round, not a block
 	gz = 1.101
 	# goggle lens: a curved visor wrapping the brow, not a slab. It reaches back to the temples, where its arms run into the
@@ -750,8 +749,9 @@ def military_arms(B, lod):
 				n += 1
 	print("trouser loops eased", lod, n, "hand faces", len(hand))
 	seg = (12, 8, 6)[lod]
+	# the shoulder caps are wide and tall enough to close the jacket's ragged armholes (see-through notches up to z 0.90)
 	for sgn, side in ((1, "L"), (-1, "R")):
-		B.ellipsoid((sgn * 0.088, 0.017, 0.83), (0.043, 0.046, 0.044), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.45)
+		B.ellipsoid((sgn * 0.092, 0.018, 0.84), (0.055, 0.062, 0.061), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.45)
 		# upper arm: shoulder cap to elbow; lower arm: elbow to the wrist. The cone's first radius is its low-x end.
 		for x0, x1, ra, rb, bone, cz, cy in ((0.085, 0.245, 0.046, 0.040, "UpperArm.", 0.832, 0.017), (0.236, 0.392, 0.036, 0.030, "LowerArm.", 0.846, 0.019)):
 			a, b = (ra, rb) if sgn > 0 else (rb, ra)
@@ -836,11 +836,6 @@ def body_parts(B, lod):
 		# military: the four front mag pouches are a few pixels of smear; rebuild them on the clean tiles
 		n = B.delete_faces(lambda f: all(v.co.y < -0.07 and 0.585 < v.co.z < 0.715 and abs(v.co.x) < 0.14 for v in f.verts))
 		print("pouch faces removed", lod, n)
-		ys = [v.co.y for v in B.bm.verts if abs(v.co.x) < 0.03 and 0.9 < v.co.z < 0.96 and (B.top_bone(v) or "") == "Torso"]
-		if ys and lod < 2:   # open collar: a skin V at the chest
-			y0 = min(ys) - 0.0015
-			for sx in (-1, 1):
-				B.box((sx * 0.014, y0, 0.935), (0.008, 0.003, 0.05), "Torso", "skin", rot=(0, math.radians(sx * 22), 0), bevel=0.0005, seg=1)
 		for x in (-0.096, -0.032, 0.032, 0.096):
 			pouch(B, (x, -0.088, 0.662), (0.058, 0.046, 0.104), "Torso", "flap", "camo_f", dye=0.2, lod=lod)
 		# side marker in the side's full colour on the upper back (the armbands are in military_arms, the helmet band in head_mil); on
