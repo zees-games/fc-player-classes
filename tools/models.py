@@ -19,6 +19,7 @@ import shutil
 import sys
 
 import fix_fingers
+import fix_proportions
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANIFEST = os.path.join(HERE, "classes.json")
@@ -107,6 +108,9 @@ def stage(dirs):
             mended = sum(fix_fingers.mend(dest, True).values())
             if mended:
                 print("stage: %s: mended %d rigid finger vertices" % (want, mended))
+            moved = fix_proportions.mend(dest, True)
+            if moved:
+                print("stage: %s: thickened %d vertices" % (want, moved))
     return bad
 
 

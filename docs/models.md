@@ -21,7 +21,9 @@ How a class body goes from a source model to the CDN. The source models are priv
 
 `stage` also runs `tools/fix_fingers.py`: the kit skeleton has no ring finger, so prepared bodies skin it (and every finger at LOD1 and LOD2) to the palm bone, which never curls.
 
-`tools/publish.sh` runs the check and `fix_fingers.py --check` first, then gs-cloud's `publish_pack.sh` (set `GS_CLOUD` when gs-cloud is not beside this repo). Use `X.Y.Z-dev.N` versions on the dev site. Commit `classes.json` and `content.lock.json` together.
+`stage` then runs `tools/fix_proportions.py`: the kit limbs read as sticks head on, so it pushes vertices away from their bones (upper arm, forearm and thigh about 1.2x, shin 1.22x, trunk 1.08x wide (not the neck: its flat skin core would jut out), feet 1.16x wide) at every LOD. The skeleton, hands, head and clips do not change, and the file is marked so a second run does nothing. The published 0.1.2 files are valid `stage` input for this.
+
+`tools/publish.sh` runs the check, `fix_fingers.py --check` and `fix_proportions.py --check` first, then gs-cloud's `publish_pack.sh` (set `GS_CLOUD` when gs-cloud is not beside this repo). Use `X.Y.Z-dev.N` versions on the dev site. Commit `classes.json` and `content.lock.json` together.
 
 ## 3. How Fatal Contact uses them
 
