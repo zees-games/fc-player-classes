@@ -669,6 +669,11 @@ def head_mil(B, lod):
 
 	hc = Vector((0, -0.008, 1.0))
 
+	def mid_skin(uvs):
+		# median by brightness: a median by position landed on a near-black texel, and the core showed as dark cheek patches
+		# wherever it pokes through the coarse LOD2 face
+		return sorted(uvs, key=lambda u: float(arr[int(u.y * B.H) % B.H, int(u.x * B.W) % B.W, :3].sum()))[len(uvs) // 2]
+
 	def rim(p):
 		t = (p.y - hc.y) / 0.074
 		return 0.975 + 0.015 * max(0.0, -t) - 0.03 * max(0.0, t)
@@ -694,10 +699,10 @@ def head_mil(B, lod):
 	face = [l[B.uv].uv.copy() for f in B.bm.faces if (B.top_bone(f.verts[0]) or "") == "Head" and warm(f)
 		and 0.93 < f.calc_center_median().z < 0.975 and f.normal.y < -0.3 for l in f.loops]
 	if brow and face:
-		face.sort(key=lambda u: (u.x, u.y))
+		uv0 = mid_skin(face)
 		for f in brow:
 			for l in f.loops:
-				l[B.uv].uv = face[len(face) // 2]
+				l[B.uv].uv = uv0
 				c = l[B.col]
 				l[B.col] = (0.0, c[1], c[2], c[3])
 	print("rim band faces", lod, len(band), "brow to skin", len(brow), len(face))
@@ -715,10 +720,10 @@ def head_mil(B, lod):
 		and f.calc_center_median().z < 0.95 and f.normal.y < -0.3 for l in f.loops]
 	core = B.ellipsoid(Vector((0, -0.008, 0.975)), (0.047, 0.057, 0.052), "Head", "skin", (14, 12, 10)[lod], (10, 8, 8)[lod])
 	if skin_uv:
-		skin_uv.sort(key=lambda u: (u.x, u.y))
+		uv0 = mid_skin(skin_uv)
 		for f in {f for v in core for f in v.link_faces}:
 			for l in f.loops:
-				l[B.uv].uv = skin_uv[len(skin_uv) // 2]
+				l[B.uv].uv = uv0
 	# the head sat on the shoulders (FC judge): lifted onto a neck and only a little smaller (0.88 sank it between the shoulders, judge D2), the bottom ring stays on the collar
 	piv = Vector((0.0, -0.015, 0.905))
 	moved = 0
@@ -736,8 +741,7 @@ def head_mil(B, lod):
 		and f.calc_center_median().z < 0.95 and f.normal.y < -0.3 for l in f.loops]
 	neck = B.cyl((0.0, -0.01, 0.914), 0.031, 0.044, "Neck" if "Neck" in B.vg else "Head", "skin", axis="Z", seg=(12, 10, 8)[lod])
 	if jaw:
-		jaw.sort(key=lambda u: (u.x, u.y))
-		uv0 = jaw[len(jaw) // 2]
+		uv0 = mid_skin(jaw)
 		for f in {f for v in neck for f in v.link_faces}:
 			for l in f.loops:
 				l[B.uv].uv = uv0
@@ -788,6 +792,21 @@ def military_arms(B, lod):
 				n += 1
 	print("trouser loops eased", lod, n, "hand faces", len(hand))
 	seg = (12, 8, 6)[lod]
+	# the jacket's armpit still carries triangles of the kit's bare skin (ragged pink spots under the shoulder caps)
+	pimg = [n for n in bpy.data.materials["team_atlas"].node_tree.nodes if n.type == "TEX_IMAGE"][0].image
+	arr = np.array(pimg.pixels[:], dtype=np.float32).reshape(pimg.size[1], pimg.size[0], 4)
+
+	def skin(f):
+		c = f.calc_center_median()
+		if not (0.06 < abs(c.x) < 0.17 and 0.73 < c.z < 0.9) or (B.top_bone(f.verts[0]) or "") in ("Head", "Neck"):
+			return False
+		x, y = B.uv_px(f)
+		r, g, b = arr[int(y) % B.H, int(x) % B.W, :3]
+		return r - g > 0.03 and g - b > 0.01
+	spots = [f for f in B.bm.faces if f not in handset and skin(f)]
+	if spots:
+		B.retex(spots, "camo", 0.45)
+	print("armpit skin faces to camo", lod, len(spots))
 	# the shoulder caps are wide and tall enough to close the jacket's ragged armholes (see-through notches up to z 0.90)
 	for sgn, side in ((1, "L"), (-1, "R")):
 		B.ellipsoid((sgn * 0.092, 0.018, 0.84), (0.055, 0.062, 0.061), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.45)
