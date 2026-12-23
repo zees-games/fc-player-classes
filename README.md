@@ -30,8 +30,8 @@ A ready-to-play bundle is not available yet; it is planned with the games' next 
 
 | Class | Team | Body file | LOD tris (0 / 1 / 2) |
 |---|---|---|---|
-| SWAT | 1 (side a) | `fc_swat.glb` | 12463 / 6790 / 3303 |
-| Military | 2 (side b) | `fc_military.glb` | 10153 / 4013 / 2429 |
+| SWAT | 1 (side a) | `fc_swat.glb` | 12463 / 7359 / 3658 |
+| Military | 2 (side b) | `fc_military.glb` | 10229 / 4859 / 2936 |
 
 Both bodies use the gs-player-char kit skeleton (43 bones, 1.8 m), so every kit animation plays on them. Each one ships as a `.glb` with PNG/JPEG textures and as a `.webp.glb` for web builds. The schema is in [docs/manifest.md](docs/manifest.md).
 

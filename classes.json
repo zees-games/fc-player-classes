@@ -18,11 +18,11 @@
             "credits": "swat",
             "model": {
                 "file": "fc_swat.glb",
-                "bytes": 2737236,
-                "sha256": "5db17721e42e296113c1926052b9daf01d7201518f117744e48c78c5d5add8a9",
+                "bytes": 2799524,
+                "sha256": "908911c69f2ad5acd81d576fa0dfdc1d33839e4d6c8133489111f9c42aa39585",
                 "web_file": "fc_swat.webp.glb",
-                "web_bytes": 2708400,
-                "web_sha256": "c6580cc557db9af725ff8da9be1d8bc7a1b05fef37cbc29fb3311eacb4adebf1"
+                "web_bytes": 2770688,
+                "web_sha256": "4db488c3b6ccd9dcc21fba410481e3b3d21b835295a9da39acc0d80329bab2b9"
             },
             "lods": [
                 {
@@ -31,11 +31,11 @@
                 },
                 {
                     "name": "LOD1",
-                    "tris": 6790
+                    "tris": 7359
                 },
                 {
                     "name": "LOD2",
-                    "tris": 3303
+                    "tris": 3658
                 }
             ],
             "skeleton": {
@@ -59,24 +59,24 @@
             "credits": "military",
             "model": {
                 "file": "fc_military.glb",
-                "bytes": 1753032,
-                "sha256": "a7dafd93fb40331bd2443c427ea16c593297b2a1d0eb02a1dc4f9636fd35b66c",
+                "bytes": 1858976,
+                "sha256": "20a6380535a3076603c1a1ee439eabb119f1f69f67e986dbe356ee396d98ffc0",
                 "web_file": "fc_military.webp.glb",
-                "web_bytes": 1710316,
-                "web_sha256": "03fd8470c9acd2a320259b9ba11ba3a8d5f2334875bbe27b5b0ea8d62fd61366"
+                "web_bytes": 1816264,
+                "web_sha256": "2600262dff9febc660d72c27ea951bc35ec1f629d3bd1da7db90a505d2e35b07"
             },
             "lods": [
                 {
                     "name": "LOD0",
-                    "tris": 10153
+                    "tris": 10229
                 },
                 {
                     "name": "LOD1",
-                    "tris": 4013
+                    "tris": 4859
                 },
                 {
                     "name": "LOD2",
-                    "tris": 2429
+                    "tris": 2936
                 }
             ],
             "skeleton": {

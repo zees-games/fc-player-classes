@@ -511,8 +511,54 @@ def main():
 			military_arms(B, lod)
 		palm_to_forearm(B, lod)
 		B.finish()
+	rebuild_lod1_legs(obs[0], obs[1])
 	rebuild_lod2(obs[1], obs[2])
 	export(OUT)
+
+
+def rebuild_lod1_legs(src, dst):
+	"""LOD1's trousers from the finished LOD0's, welded then collapsed to no less than 0.65 of them. The kit decimated LOD1 unwelded
+	and the legs cracked down their sides, showing the inside and the sky (worst at SWAT's right leg)."""
+	def keep_only(me, ob, legs):
+		"""Drop the thigh and shin faces (legs False) or everything else (legs True); returns the leg triangle count."""
+		ids = {g.index for g in ob.vertex_groups if g.name.startswith(("UpperLeg", "LowerLeg"))}
+		bm = bmesh.new()
+		bm.from_mesh(me)
+		dl = bm.verts.layers.deform.active
+		leg = {v for v in bm.verts if v[dl] and max(v[dl].keys(), key=lambda i: v[dl][i]) in ids}
+		# between boot and crotch LOD1 loses every face touching a leg (hem triangles included); hips and boots stay under the overlap
+		top = {f: max(v.co.z for v in f.verts) for f in bm.faces}
+		if legs:  # plus the cuffs, weighted to the feet
+			faces = [f for f in bm.faces if any(v in leg for v in f.verts) or 0.05 < top[f] < 0.22]
+		else:
+			faces = [f for f in bm.faces if any(v in leg for v in f.verts) and 0.14 < top[f] < 0.48]
+		count = sum(len(f.verts) - 2 for f in faces)
+		drop = [f for f in bm.faces if f not in set(faces)] if legs else faces
+		bmesh.ops.delete(bm, geom=drop, context="FACES")
+		bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+		if legs:
+			bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.006)
+		bm.to_mesh(me)
+		bm.free()
+		return count
+
+	old = keep_only(dst.data, dst, False)
+	new = src.copy()
+	new.data = src.data.copy()
+	src.users_collection[0].objects.link(new)
+	full = keep_only(new.data, new, True)
+	mod = new.modifiers.new("legs", "DECIMATE")
+	mod.ratio = min(1.0, max(old * 1.4 / max(full, 1), 0.65))
+	mod.use_collapse_triangulate = True
+	bpy.context.view_layer.objects.active = new
+	bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
+	bpy.ops.object.modifier_apply(modifier=mod.name)
+	bpy.ops.object.select_all(action="DESELECT")
+	new.select_set(True)
+	dst.select_set(True)
+	bpy.context.view_layer.objects.active = dst
+	bpy.ops.object.join()
+	print("lod1 legs rebuilt", old, "from", full)
 
 
 def rebuild_lod2(src, old):
@@ -534,12 +580,22 @@ def rebuild_lod2(src, old):
 	bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0001)
 	bm.to_mesh(new.data)
 	bm.free()
+	# the head is not collapsed with the rest: decimated, the face tore open (military mouth and cheek, SWAT rebreather)
+	head = new.vertex_groups.get("Head")
+	keep = new.vertex_groups.new(name="lod2_keep")
+	held = {v.index for v in new.data.vertices if head and any(g.group == head.index and g.weight > 0.5 for g in v.groups)
+		and (BODY == "military" or v.co.y < -0.03)}   # SWAT: only the face and mask, the hood behind collapses fine
+	keep.add(list(held), 1.0, "REPLACE")
+	new.data.calc_loop_triangles()
+	target += int(0.6 * sum(all(i in held for i in t.vertices) for t in new.data.loop_triangles))   # or the body pays for the head
 	mod = new.modifiers.new("lod2", "DECIMATE")
+	mod.vertex_group, mod.invert_vertex_group = keep.name, True
 	mod.ratio = min(1.0, target / tris(new.data))
 	mod.use_collapse_triangulate = True
 	bpy.context.view_layer.objects.active = new
 	bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
 	bpy.ops.object.modifier_apply(modifier=mod.name)
+	new.vertex_groups.remove(new.vertex_groups["lod2_keep"])
 	print("lod2 rebuilt", target, "->", tris(new.data))
 
 
@@ -739,12 +795,19 @@ def head_mil(B, lod):
 	# a neck under the lifted head, drawn in the face's own skin (the strip's skin tile is much lighter than this kit's face)
 	jaw = [l[B.uv].uv.copy() for f in B.bm.faces if (B.top_bone(f.verts[0]) or "") == "Head" and warm(f)
 		and f.calc_center_median().z < 0.95 and f.normal.y < -0.3 for l in f.loops]
-	neck = B.cyl((0.0, -0.01, 0.914), 0.031, 0.044, "Neck" if "Neck" in B.vg else "Head", "skin", axis="Z", seg=(12, 10, 8)[lod])
+	nb = "Neck" if "Neck" in B.vg else "Head"
+	neck = B.cyl((0.0, -0.01, 0.914), 0.034, 0.044, nb, "skin", axis="Z", seg=(16, 12, 10)[lod], r2=0.028)
 	if jaw:
+		# a small patch of the face's skin wrapped round it: one texel read as a flat untextured block
 		uv0 = mid_skin(jaw)
 		for f in {f for v in neck for f in v.link_faces}:
+			f.smooth = abs(f.normal.z) < 0.7
+			ref = math.atan2(f.calc_center_median().x, -(f.calc_center_median().y + 0.01))
 			for l in f.loops:
-				l[B.uv].uv = uv0
+				p = l.vert.co
+				d = (math.atan2(p.x, -(p.y + 0.01)) - ref + math.pi) % (2 * math.pi) - math.pi
+				l[B.uv].uv = (uv0.x + (abs(ref + d) / math.pi - 0.5) * 14 / B.W, uv0.y + (p.z - 0.914) / 0.044 * 10 / B.H)
+	B.cyl((0.0, -0.008, 0.897), 0.044, 0.016, nb, "camo", axis="Z", seg=(16, 12, 10)[lod], dye=0.45, r2=0.036)   # collar over its hard base
 	print("neck jaw uvs", lod, len(jaw))
 
 
