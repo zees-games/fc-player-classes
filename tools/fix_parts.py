@@ -20,7 +20,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from parts_tiles import CELL, STRIP, lift_black_cloth, paint_strip, tile
-from parts_builder import Builder
+from parts_builder import CAMO_SPAN, Builder
 from side_markers import back_patch, sleeve_band
 
 argv = sys.argv[sys.argv.index("--") + 1:]
@@ -306,7 +306,7 @@ def ease_vest(B, arr, chest):
 	if pale:
 		back = [f for f in pale if f.normal.y > 0.3]
 		B.retex([f for f in pale if f.normal.y <= 0.3], "olive", 0.15)   # 0.9 and 0.35 read as a blue repaint on the vest in TDM (FC judge, rounds 15-16); the sleeves carry the side
-		B.retex(back, "camo", 0.15)   # the back carries the uniform's camo at the sleeves' scale (the fine camo_f over the whole back read as a different print: FC judge)
+		B.retex(back, "camo", 0.15)   # the back carries the uniform's camo at the sleeves' scale
 
 
 def shows_skin(B, arr, f):
@@ -352,7 +352,7 @@ def ease_dye(B):
 				collar.append(f)
 		print("collar faces", len(collar))
 		if collar:
-			B.retex(collar, "camo_f", 0.15)
+			B.retex(collar, "camo", 0.15)
 	chest = chest + collar
 	if BODY == "military":
 		ease_vest(B, arr, chest)
@@ -468,6 +468,8 @@ def mil_neck(B, lod, warm, mid_skin):
 		and f.calc_center_median().z < 0.95 and f.normal.y < -0.3 for l in f.loops]
 	nb = "Neck" if "Neck" in B.vg else "Head"
 	neck = B.cyl((0.0, -0.01, 0.914), 0.034, 0.044, nb, "skin", axis="Z", seg=(16, 12, 10)[lod], r2=0.028)
+	if lod:
+		coarse_nape(B, set(neck))
 	if jaw:
 		# a small patch of the face's skin wrapped round it: one texel read as a flat untextured block. The kit's own neck
 		# faces wear it too: their texture has a dark seam up the nape
@@ -475,6 +477,9 @@ def mil_neck(B, lod, warm, mid_skin):
 		kit = {f for f in B.bm.faces if {B.top_bone(v) for v in f.verts} & {"Head", "Neck"} and f.calc_center_median().z < 0.945
 			and f.calc_center_median().y > -0.01 and not all(B.top_bone(v) == "Head" for v in f.verts) and f.verts[0] not in neck
 			and all(math.hypot(v.co.x, v.co.y) < 0.056 for v in f.verts)}
+		if lod:   # the coarse nape reaches up under the rim: head_mil put it on the shell tile, a dark square in the bare neck
+			kit |= {f for f in B.bm.faces if all(B.top_bone(v) == "Head" for v in f.verts) and f.calc_center_median().z < 0.965
+				and f.calc_center_median().y > 0.015 and (int(B.uv_px(f)[0]) // CELL, int(B.uv_px(f)[1]) // CELL) == tile("shell")}
 		for f in kit:
 			for l in f.loops:
 				l[B.col] = (0.0, 1.0, 1.0, 1.0)
@@ -487,6 +492,16 @@ def mil_neck(B, lod, warm, mid_skin):
 				l[B.uv].uv = (uv0.x + (abs(ref + d) / math.pi - 0.5) * 14 / B.W, uv0.y + (p.z - 0.914) / 0.044 * 10 / B.H)
 	B.cyl((0.0, 0.0, 0.904), 0.056, 0.034, nb, "camo", axis="Z", seg=(20, 14, 10)[lod], dye=0.45, r2=0.046)   # collar over its hard base and the kit's open nape
 	print("neck jaw uvs", lod, len(jaw))
+
+
+def coarse_nape(B, neck):
+	"""LOD1/LOD2: the kit's few big triangles from the neck out to the shoulders showed as bare skin beside the collar: jacket."""
+	out = [f for f in B.bm.faces if {B.top_bone(v) for v in f.verts} & {"Head", "Neck"} and f.calc_center_median().z < 0.945
+		and f.calc_center_median().y > -0.01 and f.verts[0] not in neck and any(math.hypot(v.co.x, v.co.y) >= 0.056 for v in f.verts)
+		and not all(B.top_bone(v) == "Head" for v in f.verts)]
+	print("coarse nape faces to camo", B.lod, len(out))
+	if out:
+		B.retex(out, "camo", 0.15)
 
 
 def palm_to_forearm(B, lod):
@@ -542,6 +557,8 @@ def military_arms(B, lod):
 		if not (0.06 < abs(c.x) < 0.17 and 0.73 < c.z < 0.9) or (B.top_bone(f.verts[0]) or "") in ("Head", "Neck"):
 			return False
 		x, y = B.uv_px(f)
+		if (int(x) // CELL, int(y) // CELL) == tile("camo"):   # its brown blots pass for skin and took another dye, face by face
+			return False
 		r, g, b = arr[int(y) % B.H, int(x) % B.W, :3]
 		return r - g > 0.03 and g - b > 0.01
 	spots = [f for f in B.bm.faces if f not in handset and skin(f)]
@@ -570,7 +587,7 @@ def military_arms(B, lod):
 					d = l.vert.co - c0
 					da = (math.atan2(d.y, d.z) - fa + math.pi) % (2 * math.pi) - math.pi
 					ang = 0.5 + (fa + da) / (2 * math.pi)
-					along = (d.x * sgn / (x1 - x0) + 0.5) * 0.9 + 0.05
+					along = d.x * sgn / CAMO_SPAN + 0.5
 					l[B.uv].uv = ((col * CELL + 3 + (0.05 + ang * 0.9) * (CELL - 6)) / B.W, (row * CELL + 3 + along * (CELL - 6)) / B.H)
 		sleeve_band(B, side, sgn, 0.162, 0.196, (0.017, 0.832))   # side marker in the side's full colour over the upper sleeve
 
@@ -642,7 +659,7 @@ def body_parts(B, lod):
 		n = B.delete_faces(lambda f: all(v.co.y < -0.07 and 0.585 < v.co.z < 0.715 and abs(v.co.x) < 0.14 for v in f.verts))
 		print("pouch faces removed", lod, n)
 		for x in (-0.096, -0.032, 0.032, 0.096):
-			pouch(B, (x, -0.088, 0.662), (0.058, 0.046, 0.104), "Torso", "flap", "camo_f", dye=0.2, lod=lod)
+			pouch(B, (x, -0.088, 0.662), (0.058, 0.046, 0.104), "Torso", "flap", "camo", dye=0.2, lod=lod)
 		# side marker in the side's full colour on the upper back (the armbands are in military_arms, the helmet band in head_mil)
 		back_patch(B, 0.83, 0.12, 0.068)
 

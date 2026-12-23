@@ -3,6 +3,8 @@ import bmesh, math
 from mathutils import Vector, Matrix
 from parts_tiles import CELL, tile
 
+CAMO_SPAN = 0.28   # model units one camo tile covers, on every part: a whole tile per part made small parts a pixel speckle (FC judge)
+
 
 class Builder:
 	def __init__(self, ob, size):
@@ -44,6 +46,11 @@ class Builder:
 			n = f.normal
 			ax = max(range(3), key=lambda i: abs(n[i]))
 			a, b = [i for i in range(3) if i != ax]
+			if tname == "camo":
+				self.camo_uv(f, a, b, ax)
+				for l in f.loops:
+					l[self.col] = (dye, 1.0, 1.0, 1.0)
+				continue
 			for l in f.loops:
 				p = l.vert.co
 				s = (p[a] - lo[a]) / max(size[a], 1e-6)
@@ -112,10 +119,29 @@ class Builder:
 		for f in faces:
 			ax = max(range(3), key=lambda i: abs(f.normal[i]))
 			a, b = [i for i in range(3) if i != ax]
+			if tname == "camo":
+				self.camo_uv(f, a, b, ax)
+				for l in f.loops:
+					l[self.col] = (dye, 1.0, 1.0, 1.0)
+				continue
 			for l in f.loops:
 				p = l.vert.co
 				l[self.uv].uv = (u0 + (p[a] - lo[a]) / max(size[a], 1e-6) * du, v0 + (p[b] - lo[b]) / max(size[b], 1e-6) * dv)
 				l[self.col] = (dye, 1.0, 1.0, 1.0)
+
+	def camo_uv(self, f, a, b, ax):
+		"""Planar camo at one scale for the whole uniform (CAMO_SPAN). Every other tile is mirrored so the print runs on, and a face
+		over a tile's edge slides inside it: a cut in the blots does not show, a smeared edge does."""
+		c, r = tile("camo")
+		out = []
+		for i, off in ((a, 0.5), (b, 0.37 * ax)):
+			s = [l.vert.co[i] / CAMO_SPAN + off for l in f.loops]
+			k = math.floor(sum(s) / len(s))
+			s = [x - k if k % 2 == 0 else 1.0 - (x - k) for x in s]
+			shift = max(0.0, -min(s)) - max(0.0, max(s) - 1.0)
+			out.append([min(max(x + shift, 0.0), 1.0) for x in s])
+		for l, u, v in zip(f.loops, *out):
+			l[self.uv].uv = ((c * CELL + 3 + u * (CELL - 6)) / self.W, (r * CELL + 3 + v * (CELL - 6)) / self.H)
 
 	def mark(self, vs):
 		"""A side marker: vertex colour pure green (no cloth dye, red 0) so the team shader draws it in the side's full colour."""

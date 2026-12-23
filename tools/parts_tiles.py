@@ -176,26 +176,21 @@ def eye_tiles(rng, tiles, body):
 
 
 def camo_tiles(rng, tiles, body):
-	"""The uniform's camo, coarse and fine, for the bodies that use each."""
+	"""The military uniform's camo."""
 	# the uniform's camo at about half the old blot size (14/30 px): the vest back read as a coarse woodland next to the fine
 	# trousers (FC judge, round 27 D4); sleeves, helmet and vest share it, so they stay one print
 	cam = noise(rng, CELL, CELL, 8)
 	cam2 = noise(rng, CELL, CELL, 16)
 	camo = np.ones((CELL, CELL, 3)) * np.array((0.20, 0.25, 0.12))
 	camo[cam > 0.56] = (0.31, 0.24, 0.13)
-	camo[(cam2 < 0.42) & (cam < 0.56)] = (0.09, 0.12, 0.07)
-	camo[cam < 0.30] = (0.38, 0.36, 0.22)
-	camo = camo * (0.88 + 0.24 * rng.random((CELL, CELL)))[:, :, None]
+	camo[(cam2 < 0.42) & (cam < 0.56)] = (0.12, 0.15, 0.09)   # dark and pale kept close: black beside tan speckled at 3 m (FC judge)
+	camo[cam < 0.30] = (0.34, 0.33, 0.20)
+	camo = camo * (0.94 + 0.12 * rng.random((CELL, CELL)))[:, :, None]
 	tiles["camo"] = np.clip(camo, 0, 1)
-	cam3, cam4 = noise(rng, CELL, CELL, 4), noise(rng, CELL, CELL, 8)
-	camf = np.ones((CELL, CELL, 3)) * np.array((0.20, 0.25, 0.12))
-	camf[cam3 > 0.56] = (0.31, 0.24, 0.13)
-	camf[(cam4 < 0.42) & (cam3 < 0.56)] = (0.09, 0.12, 0.07)
-	camf[cam3 < 0.30] = (0.38, 0.36, 0.22)
+	noise(rng, CELL, CELL, 4), noise(rng, CELL, CELL, 8)   # unused draws: they keep every later tile as it was published
 	if body == "military":
 		tiles.pop("eye")   # unused on this body: the strip is full
 		tiles.pop("lens")   # swat goggles only
-		tiles["camo_f"] = np.clip(camf * (0.88 + 0.24 * rng.random((CELL, CELL)))[:, :, None], 0, 1)
 	if body == "swat":
 		tiles.pop("camo")   # military helmet and sleeves only
 
