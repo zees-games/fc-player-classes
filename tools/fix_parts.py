@@ -422,17 +422,19 @@ def swat_head(B, lod):
 		keep=lambda p: p.z < 1.071 and p.y < c.y - 0.006)
 	if lod < 2:
 		B.box((0, -0.0375, 1.075), (0.018, 0.016, 0.034), "Head", "hood", rot=(math.radians(-20), 0, 0), bevel=0.004, seg=1)   # nose
-		B.box((0, -0.047, 1.036), (0.04, 0.012, 0.02), "Head", "metal", bevel=0.003, seg=1)   # mouth vent
+		B.box((0, -0.028, 1.036), (0.04, 0.026, 0.02), "Head", "metal", bevel=0.003, seg=1)   # mouth vent, its back inside the balaclava
 		B.ellipsoid(Vector((0, -0.036, 1.003)), (0.031, 0.014, 0.016), "Head", "hood", 10, 6)   # rounded chin, narrower than the jaw
 		for sx in (-1, 1):   # cheekbones and jaw: the face narrows from the cheek to the chin instead of a block
 			B.ellipsoid(Vector((sx * 0.037, -0.03, 1.078)), (0.018, 0.016, 0.014), "Head", "skin", 8, 5)
 			B.ellipsoid(Vector((sx * 0.034, -0.024, 1.03)), (0.016, 0.02, 0.03), "Head", "hood", 8, 6)   # jaw: round, not a block
 	gz = 1.101
-	# goggle lens: a curved visor wrapping the brow, not a slab
-	B.ellipsoid(Vector((0, -0.012, gz)), (0.064, 0.042, 0.026), "Head", "eye", 16 if lod == 0 else 10, 6 if lod == 0 else 4,
-		keep=lambda p: p.y < -0.03)
+	# goggle lens: a curved visor wrapping the brow, not a slab. It reaches back to the temples, where its arms run into the
+	# strap and ear cups: ending at y -0.03 with nothing beside it, it hung in the air in front of the face
+	B.ellipsoid(Vector((0, -0.004, gz)), (0.064, 0.042, 0.026), "Head", "eye", 16 if lod == 0 else 10, 6 if lod == 0 else 4,
+		keep=lambda p: p.y < -0.012)
 	if lod < 2:
-		B.box((0, -0.0455, gz + 0.0275), (0.118, 0.012, 0.004), "Head", "metal", bevel=0.001, seg=1)   # visor top rim
+		for sx in (-1, 1):
+			B.box((sx * 0.0635, 0.008, gz), (0.006, 0.05, 0.012), "Head", "webbing", bevel=0.0015, seg=1)   # goggle arm
 		B.box((0, 0.03, gz), (0.15, 0.02, 0.012), "Head", "webbing", bevel=0.002, seg=1)   # strap
 	hc = Vector((0, 0.022, 1.118))
 
@@ -451,8 +453,8 @@ def swat_head(B, lod):
 		B.box((sx * 0.083, 0.03, 1.118), (0.007, 0.05, 0.014), "Head", "metal", bevel=0.0015, seg=1)
 	# the stowed goggles were a tilted block standing proud of the brow: from behind and in bursts its corners read as spikes
 	# (FC judge). Now a low rounded mount and a rounded twin-tube housing lying flat on the shell's front.
-	B.ellipsoid(Vector((0, -0.07, 1.148)), (0.02, 0.012, 0.016), "Head", "metal", 10, 6)   # mount
-	gy, gz = -0.068, 1.166
+	B.ellipsoid(Vector((0, -0.06, 1.148)), (0.02, 0.012, 0.016), "Head", "metal", 10, 6)   # mount
+	gy, gz = -0.052, 1.166   # its back sunk into the shell (front at y -0.054 here): at -0.068 it stood off the helmet
 	B.ellipsoid(Vector((0, gy, gz)), (0.046, 0.016, 0.014), "Head", "metal", 14 if lod == 0 else 10, 6)   # housing
 	if lod < 2:
 		for sx in (-1, 1):
@@ -465,8 +467,9 @@ def swat_head(B, lod):
 			B.box((sx * 0.062, -0.012, 1.02), (0.006, 0.012, 0.085), "Head", "webbing", rot=(0, math.radians(-sx * 18), 0), bevel=0.0015, seg=1)
 	B.box((0, -0.045, 0.996), (0.05, 0.026, 0.01), "Head", "webbing", bevel=0.002, seg=1)
 	if lod == 0:
-		B.box((-0.066, -0.02, 1.045), (0.004, 0.058, 0.004), "Head", "metal", rot=(0, 0, math.radians(-25)), bevel=0.001, seg=1)
-		B.cyl((-0.047, -0.058, 1.03), 0.007, 0.014, "Head", "metal", axis="Y", seg=8)
+		# boom mic: from the left ear cup to the mouth vent (turned the other way it pointed out into the air)
+		B.box((-0.047, -0.0175, 1.043), (0.004, 0.066, 0.004), "Head", "metal", rot=(0, 0, math.radians(57)), bevel=0.001, seg=1)
+		B.cyl((-0.022, -0.036, 1.043), 0.007, 0.014, "Head", "metal", axis="Y", seg=8)
 
 
 def pouch(B, c, size, bone, flap_tile="flap", body_tile="olive", dye=0.0, lod=0, buckle=True):
