@@ -511,7 +511,36 @@ def main():
 			military_arms(B, lod)
 		palm_to_forearm(B, lod)
 		B.finish()
+	rebuild_lod2(obs[1], obs[2])
 	export(OUT)
+
+
+def rebuild_lod2(src, old):
+	"""LOD2 from the finished LOD1, welded then collapsed to 1.5x the old LOD2's triangle count. The kit's own LOD2 was decimated
+	unwelded and fell apart into shards (SWAT collar and shoulders, military temples and armpits, seen through)."""
+	def tris(me):
+		me.calc_loop_triangles()
+		return len(me.loop_triangles)
+	target = int(tris(old.data) * 1.5)   # the welded collapse needs more than the kit LOD2 to keep faces readable
+	name, mesh_name = old.name, old.data.name
+	bpy.data.meshes.remove(old.data)   # removes the object too
+	new = src.copy()
+	new.data = src.data.copy()
+	new.name, new.data.name = name, mesh_name
+	for c in src.users_collection:
+		c.objects.link(new)
+	bm = bmesh.new()
+	bm.from_mesh(new.data)
+	bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0001)
+	bm.to_mesh(new.data)
+	bm.free()
+	mod = new.modifiers.new("lod2", "DECIMATE")
+	mod.ratio = min(1.0, target / tris(new.data))
+	mod.use_collapse_triangulate = True
+	bpy.context.view_layer.objects.active = new
+	bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
+	bpy.ops.object.modifier_apply(modifier=mod.name)
+	print("lod2 rebuilt", target, "->", tris(new.data))
 
 
 def head_swat(B, lod):
@@ -680,6 +709,16 @@ def head_mil(B, lod):
 	if lod < 2:
 		for sx in (-1, 1):
 			B.box((sx * 0.0555, -0.012, 0.952), (0.004, 0.016, 0.04), "Head", "webbing", rot=(0, math.radians(-sx * 6), 0), bevel=0.001, seg=1)
+	# the kit face is a thin open shell: its decimated eyes, temples and nape showed the sky through under the helmet. A closed
+	# core in the face's own skin sits behind it, on every LOD (added before the lift below, so it moves with the head)
+	skin_uv = [l[B.uv].uv.copy() for f in B.bm.faces if (B.top_bone(f.verts[0]) or "") == "Head" and warm(f)
+		and f.calc_center_median().z < 0.95 and f.normal.y < -0.3 for l in f.loops]
+	core = B.ellipsoid(Vector((0, -0.008, 0.975)), (0.047, 0.057, 0.052), "Head", "skin", (14, 12, 10)[lod], (10, 8, 8)[lod])
+	if skin_uv:
+		skin_uv.sort(key=lambda u: (u.x, u.y))
+		for f in {f for v in core for f in v.link_faces}:
+			for l in f.loops:
+				l[B.uv].uv = skin_uv[len(skin_uv) // 2]
 	# the head sat on the shoulders (FC judge): lifted onto a neck and only a little smaller (0.88 sank it between the shoulders, judge D2), the bottom ring stays on the collar
 	piv = Vector((0.0, -0.015, 0.905))
 	moved = 0
