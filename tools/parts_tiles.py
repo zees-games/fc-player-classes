@@ -45,21 +45,56 @@ def stitch_border(img, inset, col, dash=5):
 	return img
 
 
+def to_srgb(lin):
+	return np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.clip(lin, 0.0031308, 1) ** (1 / 2.4) - 0.055)
+
+
 def band_tile(rng):
 	"""The side markers' cloth. The team shader draws a marker as the side colour times 0.75 + 2.5 x luma, clamped to
-	0.75-1.1, so only luma 0-0.14 shows. This one spans that range: soft folds and a coarse weave on the field, then a dark
-	stitched groove and a lighter hem along the rims. A smooth field read as red plastic (FC judge, fc_swat D2)."""
+	0.75-1.1, so only luma 0-0.14 shows. That luma is LINEAR (the shader samples the atlas as source_color), so the cloth is
+	painted in linear light and stored as sRGB: painted straight into sRGB it spanned 0.75-0.78 and every band drew as one
+	flat red (FC judge, fc_swat D9). Folds and a coarse weave on the field, a dark stitched groove and a lighter hem."""
 	yy, xx = np.mgrid[0:CELL, 0:CELL]
 	folds = noise(rng, CELL, CELL, 26) * 0.65 + noise(rng, CELL, CELL, 9) * 0.35
 	folds = np.clip((folds - 0.5) * 2.2 + 0.5, 0, 1)
-	g = 0.015 + 0.105 * folds
+	g = 0.01 + 0.12 * folds
 	g = g * weave(CELL, CELL, 6, 0.45) * (1.2 - 0.4 * yy / CELL)   # top lit, bottom in shade
 	edge = np.minimum(np.minimum(xx, CELL - 1 - xx), np.minimum(yy, CELL - 1 - yy))
 	hem = edge < 13
-	g[hem] = 0.075 + 0.05 * weave(CELL, CELL, 4, 1.0)[hem]
+	g[hem] = 0.085 + 0.05 * weave(CELL, CELL, 4, 1.0)[hem]
 	g[(edge >= 13) & (edge < 17)] = 0.0   # the hem's groove
-	g = np.repeat(g[:, :, None], 3, axis=2) * np.array((1.0, 1.0, 0.92))
+	g = np.repeat(to_srgb(g)[:, :, None], 3, axis=2)
 	return stitch_border(np.clip(g, 0, 1), 8, (0.0, 0.0, 0.0), 5)
+
+
+def box_blur(a, r):
+	"""Mean over a (2r+1) square, edges repeated."""
+	for ax in (0, 1):
+		p = np.concatenate([np.repeat(np.take(a, [0], ax), r + 1, ax), a, np.repeat(np.take(a, [-1], ax), r, ax)], ax)
+		c = np.cumsum(p, axis=ax, dtype=np.float64)
+		n = a.shape[ax]
+		a = (np.take(c, range(2 * r + 1, n + 2 * r + 1), ax) - np.take(c, range(0, n), ax)) / (2 * r + 1)
+	return a
+
+
+def lift_black_cloth(rgb):
+	"""SWAT: the kit's vest, belt, pouches and bag are one near-black cloth (0.13) that drew as a smooth navy block under game
+	light (FC judge, fc_swat D2). Move that cloth to the plate carrier's ranger grey-green, a shade darker, with the kit's own
+	detail stretched and a fine weave added. Only the kit's left half holds it; the camo's dark blots stay (smoothed mask)."""
+	h, w = rgb.shape[:2]
+	rng = np.random.default_rng(11)
+	dark = (rgb.max(2) < 0.22) & (rgb.max(2) - rgb.min(2) < 0.055)
+	dark[:, w // 2:] = False
+	m = box_blur(dark.astype(np.float64), 3)
+	m = np.clip((m - 0.55) / 0.3, 0, 1)[:, :, None]
+	lum = rgb.mean(2)
+	detail = np.clip(1.0 + (lum / np.maximum(box_blur(lum, 6), 0.02) - 1.0) * 2.0, 0.5, 1.6)
+	yy, xx = np.mgrid[0:h, 0:w]
+	rip = 0.95 + 0.1 * ((xx + yy) % 2)                 # a fine cordura weave: a 9 px ripstop grid drew as tartan on these stretched UVs
+	wear = (0.84 + 0.32 * noise(rng, h, w, 14)) * (0.9 + 0.2 * noise(rng, h, w, 3))
+	cloth = np.array((0.215, 0.222, 0.188))[None, None, :] * (detail * rip * wear)[:, :, None]
+	print("black cloth lifted", round(float(m.mean()), 3))
+	return np.clip(rgb * (1 - m) + cloth * m, 0, 1)
 
 
 def glove_tile(rng):
@@ -86,7 +121,8 @@ def glove_tile(rng):
 def gear_tiles(rng, tiles):
 	"""Hood, skin, shell, metal, cordura and olive."""
 	tiles["hood"] = fabric(rng, (0.11, 0.11, 0.12), 0.25, 3, 0.4)
-	skin = np.array((0.74, 0.55, 0.44))[None, None, :] * (0.94 + 0.12 * noise(rng, CELL, CELL, 24))[:, :, None]
+	skin = np.array((0.50, 0.37, 0.29))[None, None, :] * (0.94 + 0.12 * noise(rng, CELL, CELL, 24))[:, :, None]
+	# at 0.74 it drew as a near-white patch in the goggles' opening: the shader adds self-fill to skin (FC judge, fc_swat D8)
 	tiles["skin"] = np.clip(skin, 0, 1)
 	h = np.array((0.15, 0.16, 0.135))[None, None, :] * (0.85 + 0.3 * noise(rng, CELL, CELL, 6))[:, :, None]
 	h = h * (0.9 + 0.2 * rng.random((CELL, CELL)))[:, :, None]
@@ -179,7 +215,7 @@ def face_tile(rng):
 			(64, 20, 16, 4, (0.45, 0.17, 0.15), 0.9), (64, 8, 40, 7, (0.35, 0.25, 0.2), 0.45), (64, 118, 70, 22, (0.40, 0.30, 0.24), 0.7)):  # forehead under the rim   # mouth, jaw shade
 		col, m = blob(cx, cy, rx, ry, col, k)
 		fc = fc * (1 - m) + np.array(col)[None, None, :] * m
-	return np.clip(fc, 0, 1)
+	return np.clip(fc * np.array((0.72, 0.69, 0.65)), 0, 1)   # with the skin tile's level: lighter, it read white in game light
 
 
 def paint_strip(rng, body):

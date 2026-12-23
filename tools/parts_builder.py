@@ -187,6 +187,31 @@ class Builder:
 		bmesh.ops.delete(self.bm, geom=loose, context="VERTS")
 		return len(dead)
 
+	def delete_loose(self, pred):
+		"""Delete the loose pieces (faces joined by position, across UV seams) whose bounds satisfy pred(lo, hi)."""
+		at = {}
+		for v in self.bm.verts:
+			at.setdefault(tuple(round(c, 4) for c in v.co), []).append(v)
+		seen, dead = set(), set()
+		for start in self.bm.verts:
+			if start in seen:
+				continue
+			seen.add(start)
+			piece, todo = [], [start]
+			while todo:
+				v = todo.pop()
+				piece.append(v)
+				near = at[tuple(round(c, 4) for c in v.co)] + [e.other_vert(v) for e in v.link_edges]
+				for o in near:
+					if o not in seen:
+						seen.add(o)
+						todo.append(o)
+			lo = Vector(min(v.co[i] for v in piece) for i in range(3))
+			hi = Vector(max(v.co[i] for v in piece) for i in range(3))
+			if pred(lo, hi):
+				dead.update(f for v in piece for f in v.link_faces)
+		return self.delete_faces(lambda f: f in dead)
+
 	def top_bone(self, v):
 		w = v[self.dl]
 		if not w:

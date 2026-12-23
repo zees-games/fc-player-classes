@@ -19,7 +19,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from parts_tiles import CELL, STRIP, paint_strip, tile
+from parts_tiles import CELL, STRIP, lift_black_cloth, paint_strip, tile
 from parts_builder import Builder
 from side_markers import back_patch, sleeve_band
 
@@ -40,6 +40,8 @@ def grow_atlas(me_list, mat):
 		lift = np.clip((med * 1.2 + (w - med) * 1.9 + 0.01) * np.array((0.95, 0.96, 0.88)), 0, 1)   # less lift and less blue: the face read pink, then a pale mask at 3-4 m (FC judge)
 		lum = lift.mean(axis=1, keepdims=True)
 		px[..., :3][warm] = np.clip(lum + (lift - lum) * 0.6, 0, 1)   # desaturated: skin, not orange   # keep the kit's own shading, stretched: not a flat orange
+	else:
+		px[..., :3] = lift_black_cloth(px[..., :3])
 	rng = np.random.default_rng(7)
 	strip = paint_strip(rng, BODY)
 	H2 = H + STRIP
@@ -573,8 +575,20 @@ def military_arms(B, lod):
 		sleeve_band(B, side, sgn, 0.162, 0.196, (0.017, 0.832))   # side marker in the side's full colour over the upper sleeve
 
 
+def waist_bag(B, lod):
+	"""SWAT: the kit's strap ends, buckles and tabs round the bag and hip pouches are paper-thin loose strips; they stood off the
+	body as jagged black slivers (FC judge, fc_swat D7). They go, and two solid webbing straps sit over the bag."""
+	n = B.delete_loose(lambda lo, hi: hi.x - lo.x < 0.03 and hi.z - lo.z < 0.11 and lo.y > 0.08 and lo.z > 0.58 and hi.z < 0.8)
+	print("loose strap faces removed", lod, n)
+	for sx in (-1, 1):
+		B.box((sx * 0.047, 0.173, 0.722), (0.015, 0.034, 0.1), "Abdomen", "webbing", bevel=0.002, seg=1)
+		if lod < 2:
+			B.box((sx * 0.047, 0.19, 0.705), (0.021, 0.008, 0.014), "Abdomen", "metal", bevel=0.0015, seg=1)
+
+
 def body_parts(B, lod):
 	if BODY == "swat":
+		waist_bag(B, lod)
 		# chest rig: three mag pouches with flaps and a webbing strap on the plate carrier
 		for i, x in enumerate((-0.058, 0.0, 0.058)):
 			pouch(B, (x, -0.108, 0.862), (0.05, 0.026, 0.066), "Torso", "cflap", "cordura", dye=0.06, lod=lod)

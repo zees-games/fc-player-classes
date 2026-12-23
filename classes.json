@@ -18,24 +18,24 @@
             "credits": "swat",
             "model": {
                 "file": "fc_swat.glb",
-                "bytes": 2829236,
-                "sha256": "8c6458e82adae917e6c8ddbed810973f1ffff6bf898a57211a6ef2970677ff48",
+                "bytes": 2779700,
+                "sha256": "1dc3455aba87d4dd99da747dfb1ba68ed339771835211aafb24d839f20e4432a",
                 "web_file": "fc_swat.webp.glb",
-                "web_bytes": 2800216,
-                "web_sha256": "5b05241ef2c3bbdcf5102a77de9593ae114a1acf6fb4a50980a8cdb82fd388ae"
+                "web_bytes": 2748848,
+                "web_sha256": "27096bef94e022fd46803ed07ff792348f12004aff88c46884a80d90fb9ff29e"
             },
             "lods": [
                 {
                     "name": "LOD0",
-                    "tris": 12983
+                    "tris": 12241
                 },
                 {
                     "name": "LOD1",
-                    "tris": 7720
+                    "tris": 7769
                 },
                 {
                     "name": "LOD2",
-                    "tris": 4160
+                    "tris": 4244
                 }
             ],
             "skeleton": {
@@ -59,11 +59,11 @@
             "credits": "military",
             "model": {
                 "file": "fc_military.glb",
-                "bytes": 2048828,
-                "sha256": "2c6dffe21b06f3445c1edb75038a66ef39cf84f61cfc7134af86ff4b5a285fc8",
+                "bytes": 2049996,
+                "sha256": "5674071fb96fb48612dd77d13f93c6a61aa319d9f2a14bbf1504eb0b18fd34d6",
                 "web_file": "fc_military.webp.glb",
-                "web_bytes": 2005960,
-                "web_sha256": "b17fb4dd080df9c6fe78aeda8130d50840ea789b2314ef5a355727543376fe2a"
+                "web_bytes": 2007132,
+                "web_sha256": "51c6fbe85d88947a95f8b36d9473fed3051157bd2e334999eabdad28a3258f09"
             },
             "lods": [
                 {
