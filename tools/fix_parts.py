@@ -639,16 +639,28 @@ def head_mil(B, lod):
 		r, g, b = arr[int(y) % B.H, int(x) % B.W, :3]
 		return r - g > 0.03 and g - b > 0.01
 
+	hc = Vector((0, -0.008, 1.0))
+
+	def rim(p):
+		t = (p.y - hc.y) / 0.074
+		return 0.975 + 0.015 * max(0.0, -t) - 0.03 * max(0.0, t)
+
 	def dead(f):
-		c = f.calc_center_median()
-		return abs(c.x) < 0.075 and (c.z > 0.985 or (c.z > 0.945 and c.y > -0.09 and not warm(f)))
+		# only what the shell hides goes: cut by colour, the eyes (not skin coloured) and the forehead under the rim went with
+		# the cap, and the sky showed through the face. Every corner, not the centre: a LOD2 face is taller than the gap there
+		return abs(f.calc_center_median().x) < 0.075 and all(v.co.z > rim(v.co) + 0.02 for v in f.verts)
 	n = B.delete_faces(dead)
 	print("cap faces removed", lod, n)
 	band = [f for f in B.bm.faces if (B.top_bone(f.verts[0]) or "") == "Head" and f.calc_center_median().z > 0.93 and not warm(f)]
-	# the band's faces across the brow and eyes, below the shell's front rim, are face, not helmet: dyed half way they read as
-	# a white band across the eyes under a pale FFA side (FC judge 2026-12-17, #22490); they take the face's own skin, undyed
-	brow = {f for f in band if f.normal.y < -0.3 and f.calc_center_median().z < 0.975}
-	band = [f for f in band if f not in brow]
+	# the eyes keep their own texture, undyed; the cap's front edge above them takes the face's own skin, not the pale shell
+	# strip (dyed half way it reads as a white band across the face under a pale FFA side: FC judge 2026-12-17, #22490)
+	front = {f for f in band if f.calc_center_median().y < -0.04 and abs(f.calc_center_median().x) < 0.045}
+	brow = {f for f in front if f.calc_center_median().z >= 0.99}
+	for f in front - brow:
+		for l in f.loops:
+			c = l[B.col]
+			l[B.col] = (0.0, c[1], c[2], c[3])
+	band = [f for f in band if f not in front]
 	if band:   # the kit's pale cap rim left a white band under the shell: it goes onto the shell tile, undyed (at 0.5 the rest of
 		B.retex(band, "shell", 0.0)   # the band, round to the nape below the rim, went pale under a pale FFA side: #22490)
 	face = [l[B.uv].uv.copy() for f in B.bm.faces if (B.top_bone(f.verts[0]) or "") == "Head" and warm(f)
@@ -662,11 +674,6 @@ def head_mil(B, lod):
 				l[B.col] = (0.0, c[1], c[2], c[3])
 	print("rim band faces", lod, len(band), "brow to skin", len(brow), len(face))
 	seg, rings = (18, 12) if lod == 0 else (12, 8) if lod == 1 else (8, 6)
-	hc = Vector((0, -0.008, 1.0))
-
-	def rim(p):
-		t = (p.y - hc.y) / 0.074
-		return 0.975 + 0.015 * max(0.0, -t) - 0.03 * max(0.0, t)
 	B.ellipsoid(hc, (0.068, 0.081, 0.075), "Head", "camo", seg + 4, rings + 2,
 		keep=lambda p: p.z > rim(p), thickness=-0.005 if lod < 2 else 0.0, dye=0.5)
 	# side marker: a band in the side's full colour round the shell above its rim (TDM sides did not read at distance: FC judge)
