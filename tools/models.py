@@ -3,7 +3,8 @@
 
   python3 tools/models.py check [--files]   validate the manifest; --files also hashes assets/models/
   python3 tools/models.py stage DIR [DIR...]                copy each class's prepared kit GLB (and .webp.glb) into
-                                                            assets/models/ under the manifest's file names
+                                                            assets/models/ under the manifest's file names and
+                                                            give rigid fingers their joints (fix_fingers.py)
   python3 tools/models.py pin                               write bytes and sha256 of the staged files into classes.json
 
 stage looks in every DIR (recursively) for `<body_id>.glb`, then `<prep name>_kit.glb`, where the prep name is the
@@ -16,6 +17,8 @@ import os
 import re
 import shutil
 import sys
+
+import fix_fingers
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANIFEST = os.path.join(HERE, "classes.json")
@@ -98,8 +101,12 @@ def stage(dirs):
                 print("stage: %s: none of %s in %s" % (c["id"], ", ".join(names), " ".join(dirs)), file=sys.stderr)
                 bad = 1
                 continue
-            shutil.copyfile(src, os.path.join(MODELS, want))
+            dest = os.path.join(MODELS, want)
+            shutil.copyfile(src, dest)
             print("stage: %s <- %s" % (want, src))
+            mended = sum(fix_fingers.mend(dest, True).values())
+            if mended:
+                print("stage: %s: mended %d rigid finger vertices" % (want, mended))
     return bad
 
 

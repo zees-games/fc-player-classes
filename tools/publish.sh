@@ -8,5 +8,6 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 V=${1:?usage: tools/publish.sh VERSION [flags]}; shift
 python3 "$HERE/tools/models.py" check --files
+python3 "$HERE/tools/fix_fingers.py" --check "$HERE"/assets/models/*.glb
 exec "${GS_CLOUD:-$HERE/../gs-cloud}/tools/publish_pack.sh" publish --source "$HERE/assets/models" --id fc-player-classes --version "$V" \
     --kind store --into assets/models --no-import --name "FC Player Classes" --lock "$HERE/content.lock.json" "$@"
