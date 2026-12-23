@@ -113,8 +113,12 @@ def swat_head(B, lod):
 		return 1.088 + 0.058 * max(0.0, -t) - 0.018 * max(0.0, t)
 	B.ellipsoid(hc, (0.083, 0.094, 0.082), "Head", "shell", seg + 4, rings + 2,
 		keep=lambda p: p.z > rim(p), edge=rim, thickness=-0.005 if lod < 2 else 0.0)
-	# side marker: a band in the side's full colour round the shell above its rim (open at the front, where the brim and the NVG mount sit)
-	B.ring(hc, (0.083, 0.094, 0.082), lambda p: rim(p) + 0.004, 0.018, "Head", "band", (32, 24, 16)[lod], gap=34)
+	# side marker: one unbroken band in the side's full colour round the shell, above the rails, ear cups and rear pouch and
+	# behind the NVG mount. Following the rim it ran under them, and open at the front it read as two patches (FC judge).
+	def marker(p):
+		t = (p.y - hc.y) / 0.094
+		return 1.131 + 0.027 * max(0.0, -t) ** 2 + 0.006 * max(0.0, t)
+	B.ring(hc, (0.083, 0.094, 0.082), marker, 0.018, "Head", "band", (32, 24, 16)[lod])
 	# brim lip and band so the shell edge reads as a helmet
 	if lod < 2:
 		B.ellipsoid(Vector((0, -0.066, 1.146)), (0.06, 0.02, 0.01), "Head", "shell", 12, 5)   # brim lip, rounded
@@ -256,6 +260,7 @@ def rebuild_lod2(src, old):
 	held = {v.index for v in new.data.vertices if head and any(g.group == head.index and g.weight > 0.5 for g in v.groups)
 		and (BODY == "military" or v.co.y < -0.03)}   # SWAT: only the face and mask, the hood behind collapses fine
 	held |= elbow_verts(new)
+	held |= {v.index for v in new.data.vertices if any(abs(abs(v.co.x) - x) < 0.002 for x in CUFFS)}   # the wrist cut: collapsed, the glove smeared up the sleeve
 	keep.add(list(held), 1.0, "REPLACE")
 	new.data.calc_loop_triangles()
 	target += int(0.6 * sum(all(i in held for i in t.vertices) for t in new.data.loop_triangles))   # or the body pays for head and elbows
@@ -552,16 +557,37 @@ def palm_to_forearm(B, lod):
 	print("palm verts to forearm", lod, moved, "knuckle x", round(knuckle, 3))
 
 
+CUFFS = set()   # |x| of the gloves' wrist cut, held through the LOD2 collapse
+
+
+def gloves(B):
+	"""Coyote tan gloves on the kit's hands (both bodies): the fingers and the forearm's end past the wrist."""
+	fingers = ("Pinky", "Middle", "Index", "Thumb")
+	arm = B.ob.find_armature()
+	knuckle = (B.ob.matrix_world.inverted() @ arm.matrix_world @ arm.data.bones["Middle1.L"].head_local).x
+	cuff = abs(knuckle) - 0.03   # the kits' arms differ in length: one fixed |x| put SWAT's gauntlet halfway up the forearm
+	CUFFS.add(cuff)
+	arms = ("LowerArm",) + fingers
+	def arm_faces(side):
+		return [f for f in B.bm.faces if all((B.top_bone(v) or "").startswith(arms) and v.co.x * side > 0 for v in f.verts)]
+	for side in (-1, 1):   # cut at the wrist first: SWAT's forearm is long triangles from elbow to palm, so the glove ran up them
+		faces = arm_faces(side)
+		geom = list({v for f in faces for v in f.verts}) + list({e for f in faces for e in f.edges}) + faces
+		bmesh.ops.bisect_plane(B.bm, geom=geom, plane_co=(side * cuff, 0, 0), plane_no=(1, 0, 0))
+	hand = [f for side in (-1, 1) for f in arm_faces(side) if abs(f.calc_center_median().x) > cuff]
+	B.bm.normal_update()
+	for side in (-1, 1):   # one hand per mapping: over both, each drew a sliver of the tile, stretched into streaks
+		B.retex([f for f in hand if f.calc_center_median().x * side > 0], "glove")
+	return hand
+
+
 def military_arms(B, lod):
 	"""Long camo sleeves on both arms (the kit's body had bare arms, the first-person arms wear sleeves), coyote tan gloves on the hands,
 	and the team dye eased off the trousers so the camo stays readable under the side's colour."""
-	fingers = ("Pinky", "Middle", "Index", "Thumb")
-	hand = [f for f in B.bm.faces if any((B.top_bone(v) or "").startswith(fingers) for v in f.verts)
-		or all(B.top_bone(v) in ("LowerArm.L", "LowerArm.R") and abs(v.co.x) > 0.385 for v in f.verts)]
-	B.retex(hand, "glove")
+	hand = gloves(B)
 	# the kit's bare arms poked grey and skin-coloured patches through the sleeves: they go (the hands stay)
 	handset = set(hand)
-	old = B.delete_faces(lambda f: f not in handset and all((B.top_bone(v) or "").startswith(("UpperArm", "LowerArm")) for v in f.verts))
+	old = B.delete_faces(lambda f: f not in handset and all((B.top_bone(v) or "").startswith(("UpperArm", "LowerArm", "Pinky", "Middle", "Index", "Thumb")) for v in f.verts))
 	print("old arm faces removed", lod, old)
 	legs = {"Hips", "UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R"}
 	n = 0
@@ -614,6 +640,7 @@ def waist_bag(B, lod):
 def body_parts(B, lod):
 	if BODY == "swat":
 		waist_bag(B, lod)
+		print("glove faces", len(gloves(B)))
 		# chest rig: three mag pouches with flaps and a webbing strap on the plate carrier
 		for i, x in enumerate((-0.058, 0.0, 0.058)):
 			pouch(B, (x, -0.108, 0.862), (0.05, 0.026, 0.066), "Torso", "cflap", "cordura", dye=0.06, lod=lod)
@@ -644,7 +671,7 @@ def body_parts(B, lod):
 			B.box((0, -0.115, 0.78), (0.04, 0.006, 0.05), "Torso", "metal", bevel=0.002, seg=1)   # buckle
 		# side markers in the side's full colour: an armband on each upper arm (over the kit's arm, about 0.05 round) and a back patch
 		for sx, side in ((1, "L"), (-1, "R")):
-			sleeve_band(B, side, sx, 0.198, 0.236, (0.037, 0.917))
+			sleeve_band(B, side, sx, 0.182, 0.218, (0.037, 0.917))   # ends short of the elbow's blend, or a bent arm left its rim standing off
 		back_patch(B, 0.95, 0.12, 0.066)
 		slim_trunk(B, lod)
 	else:

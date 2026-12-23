@@ -175,6 +175,9 @@ def eye_tiles(rng, tiles, body):
 	tiles["plate"] = np.clip(np.array((0.26, 0.27, 0.25))[None, None, :] * (0.8 + 0.4 * noise(rng, CELL, CELL, 8))[:, :, None], 0, 1)
 
 
+CAMO_LIFT = 1.2   # the print as first painted fell to near black on the torso and arms in shade (FC judge)
+
+
 def camo_print(rng, h, w):
 	"""The military uniform's woodland print, h by w texels, float RGB."""
 	cam = noise(rng, h, w, 8)
@@ -183,7 +186,7 @@ def camo_print(rng, h, w):
 	camo[cam > 0.56] = (0.31, 0.24, 0.13)
 	camo[(cam2 < 0.42) & (cam < 0.56)] = (0.12, 0.15, 0.09)   # dark and pale kept close: black beside tan speckled at 3 m (FC judge)
 	camo[cam < 0.30] = (0.34, 0.33, 0.20)
-	return np.clip(camo * (0.94 + 0.12 * rng.random((h, w)))[:, :, None], 0, 1)
+	return np.clip(camo * CAMO_LIFT * (0.94 + 0.12 * rng.random((h, w)))[:, :, None], 0, 1)
 
 
 def military_kit(px):
