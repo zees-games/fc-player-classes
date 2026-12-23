@@ -870,9 +870,12 @@ def military_arms(B, lod):
 	if spots:
 		B.retex(spots, "camo", 0.45)
 	print("armpit skin faces to camo", lod, len(spots))
-	# the shoulder caps are wide and tall enough to close the jacket's ragged armholes (see-through notches up to z 0.90)
+	# The kit's vest is sleeveless and its bare shoulders are deleted above. Each armhole is closed by a ball ON the shoulder
+	# joint at sleeve radius (it turns in place, whatever the arm does) and a plug skinned to the trunk. One big cap inboard of
+	# the joint on the upper arm swung out as a lump over each shoulder once the arms came down to hold a rifle.
 	for sgn, side in ((1, "L"), (-1, "R")):
-		B.ellipsoid((sgn * 0.092, 0.018, 0.84), (0.055, 0.062, 0.061), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.45)
+		B.ellipsoid((sgn * 0.108, 0.016, 0.836), (0.045, 0.052, 0.046), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.45)
+		B.ellipsoid((sgn * 0.072, 0.018, 0.852), (0.032, 0.052, 0.046), "Torso", "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.45)
 		# upper arm: shoulder cap to elbow; lower arm: elbow to the wrist. The cone's first radius is its low-x end.
 		for x0, x1, ra, rb, bone, cz, cy in ((0.085, 0.245, 0.046, 0.040, "UpperArm.", 0.832, 0.017), (0.236, 0.392, 0.036, 0.030, "LowerArm.", 0.846, 0.019)):
 			a, b = (ra, rb) if sgn > 0 else (rb, ra)

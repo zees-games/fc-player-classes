@@ -59,24 +59,24 @@
             "credits": "military",
             "model": {
                 "file": "fc_military.glb",
-                "bytes": 1858976,
-                "sha256": "20a6380535a3076603c1a1ee439eabb119f1f69f67e986dbe356ee396d98ffc0",
+                "bytes": 1959208,
+                "sha256": "d8c2e96b8cd107530f075c1f7084448b3fd47bf3bc0660cbf0e3969295c98877",
                 "web_file": "fc_military.webp.glb",
-                "web_bytes": 1816264,
-                "web_sha256": "2600262dff9febc660d72c27ea951bc35ec1f629d3bd1da7db90a505d2e35b07"
+                "web_bytes": 1916500,
+                "web_sha256": "fa0002676f9ffdc3dd0ff8341e5eb5dc469b4442b9e207ce2f805ee9ce087010"
             },
             "lods": [
                 {
                     "name": "LOD0",
-                    "tris": 10229
+                    "tris": 10565
                 },
                 {
                     "name": "LOD1",
-                    "tris": 4859
+                    "tris": 5019
                 },
                 {
                     "name": "LOD2",
-                    "tris": 2936
+                    "tris": 3177
                 }
             ],
             "skeleton": {
