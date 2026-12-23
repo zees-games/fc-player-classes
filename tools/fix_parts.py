@@ -19,7 +19,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from parts_tiles import CELL, STRIP, lift_black_cloth, military_kit, paint_strip, tile
+from parts_tiles import CELL, STRIP, lift_black_cloth, lift_shade, military_kit, paint_strip, tile
 from parts_arms import elbow_verts, sleeve, slim_trunk, soft_elbows
 from parts_builder import Builder
 from side_markers import back_patch, sleeve_band
@@ -50,6 +50,11 @@ def grow_atlas(me_list, mat):
 	new = np.ones((H2, W, 4), dtype=np.float32)
 	new[:STRIP, :, :3] = strip
 	new[STRIP:] = px
+	if BODY == "swat":   # after both are assembled, so the kit's cloth and the painted gear move together; faces and gloves stay
+		keep = [(tile(n), new[tile(n)[1] * CELL:(tile(n)[1] + 1) * CELL, tile(n)[0] * CELL:(tile(n)[0] + 1) * CELL].copy()) for n in ("skin", "face", "glove")]
+		new[:, :, :3] = lift_shade(new[:, :, :3])
+		for (c, r), was in keep:
+			new[r * CELL:(r + 1) * CELL, c * CELL:(c + 1) * CELL] = was
 	img = bpy.data.images.new("team_atlas", W, H2, alpha=False)
 	img.pixels.foreach_set(new.ravel())
 	print("DBG", new.mean(), np.array(img.pixels[:]).mean()); img.update()
@@ -622,6 +627,8 @@ def military_arms(B, lod):
 	for sgn, side in ((1, "L"), (-1, "R")):
 		B.ellipsoid((sgn * 0.108, 0.016, 0.836), (0.045, 0.052, 0.046), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.45)
 		B.ellipsoid((sgn * 0.072, 0.018, 0.852), (0.032, 0.052, 0.046), "Torso", "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.45)
+		# under it the jacket's side was still open: from the front quarter you saw the inside of the back through the armpit
+		B.ellipsoid((sgn * 0.064, 0.016, 0.797), (0.034, 0.056, 0.058), "Torso", "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.45)
 		sleeve(B, side, sgn, seg, lod)
 		sleeve_band(B, side, sgn, 0.162, 0.196, (0.017, 0.832))   # side marker in the side's full colour over the upper sleeve
 

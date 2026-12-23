@@ -19,6 +19,8 @@ import shutil
 import sys
 
 import check_arms
+import check_armpit
+import check_look
 import check_marks
 import fix_fingers
 import fix_proportions
@@ -79,7 +81,7 @@ def check(args):
                 elif os.path.getsize(p) != c["model"][b] or sha256(p) != c["model"][s]:
                     errors.append("%s: %s does not match the manifest" % (cid, c["model"][f]))
                 else:
-                    errors.extend("%s: %s" % (cid, e) for e in check_arms.errors(p) + check_marks.errors(p))
+                    errors.extend("%s: %s" % (cid, e) for e in check_arms.errors(p) + check_marks.errors(p) + check_look.errors(p) + check_armpit.errors(p))
     for e in errors:
         print("classes.json: " + e, file=sys.stderr)
     print("classes.json: %d classes, %d errors" % (len(seen), len(errors)))

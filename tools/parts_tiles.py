@@ -97,6 +97,21 @@ def lift_black_cloth(rgb):
 	return np.clip(rgb * (1 - m) + cloth * m, 0, 1)
 
 
+SHADE_LIFT = 0.09   # luma added to SWAT's darkest cloth and gear, fading to nothing at SHADE_KNEE
+SHADE_KNEE = 0.45
+
+
+def lift_shade(rgb):
+	"""SWAT: vest, helmet and sleeves (median luma 0.2) drew near black in shade next to military's 0.28 (owner footage). Lift the
+	luma of the darks and keep each texel's hue; the gain stops at 1.6, so the black gaps between the webbing stay black."""
+	lum = rgb @ np.array((0.299, 0.587, 0.114))
+	gain = np.minimum(1.0 + SHADE_LIFT * np.clip(1.0 - lum / SHADE_KNEE, 0, 1) / np.maximum(lum, 0.01), 1.6)
+	return np.clip(rgb * gain[..., None], 0, 1)
+
+
+GLOVE_LIFT = 1.22   # still dark brown in the shade of a real match at 1.0 (owner footage)
+
+
 def glove_tile(rng):
 	"""Coyote tactical glove, between a tan one (read as a gold object held at the hip: FC judge) and a dark one (no lighter than the rifle, so the hands were lost on it), back of the hand upward in the tile: knuckle pads, finger seams, stitching, a cuff band and a velcro strap."""
 	g = fabric(rng, (0.34, 0.29, 0.215), 0.15, 3, 0.3)
@@ -115,7 +130,7 @@ def glove_tile(rng):
 		g[26:27, x:x + 3] = (0.5, 0.45, 0.35)
 		g[44:45, x:x + 3] = (0.5, 0.45, 0.35)
 		g[110:111, x:x + 3] = (0.5, 0.45, 0.35)
-	return np.clip(g, 0, 1)
+	return np.clip(g * GLOVE_LIFT, 0, 1)
 
 
 def gear_tiles(rng, tiles):
