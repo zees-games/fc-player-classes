@@ -20,7 +20,8 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from parts_tiles import CELL, STRIP, lift_black_cloth, military_kit, paint_strip, tile
-from parts_builder import CAMO_SPAN, Builder
+from parts_arms import elbow_verts, sleeve, slim_trunk, soft_elbows
+from parts_builder import Builder
 from side_markers import back_patch, sleeve_band
 
 argv = sys.argv[sys.argv.index("--") + 1:]
@@ -173,6 +174,8 @@ def main():
 			head_swat(B, lod)
 		else:
 			head_mil(B, lod)
+		if BODY == "swat":
+			soft_elbows(B, lod)
 		body_parts(B, lod)
 		if BODY == "military":
 			military_arms(B, lod)
@@ -252,9 +255,10 @@ def rebuild_lod2(src, old):
 	keep = new.vertex_groups.new(name="lod2_keep")
 	held = {v.index for v in new.data.vertices if head and any(g.group == head.index and g.weight > 0.5 for g in v.groups)
 		and (BODY == "military" or v.co.y < -0.03)}   # SWAT: only the face and mask, the hood behind collapses fine
+	held |= elbow_verts(new)
 	keep.add(list(held), 1.0, "REPLACE")
 	new.data.calc_loop_triangles()
-	target += int(0.6 * sum(all(i in held for i in t.vertices) for t in new.data.loop_triangles))   # or the body pays for the head
+	target += int(0.6 * sum(all(i in held for i in t.vertices) for t in new.data.loop_triangles))   # or the body pays for head and elbows
 	mod = new.modifiers.new("lod2", "DECIMATE")
 	mod.vertex_group, mod.invert_vertex_group = keep.name, True
 	mod.ratio = min(1.0, target / tris(new.data))
@@ -549,7 +553,7 @@ def palm_to_forearm(B, lod):
 
 
 def military_arms(B, lod):
-	"""Long camo sleeves on both arms (the kit's body had bare arms, the first-person arms wear sleeves), dark coyote gloves on the hands,
+	"""Long camo sleeves on both arms (the kit's body had bare arms, the first-person arms wear sleeves), coyote tan gloves on the hands,
 	and the team dye eased off the trousers so the camo stays readable under the side's colour."""
 	fingers = ("Pinky", "Middle", "Index", "Thumb")
 	hand = [f for f in B.bm.faces if any((B.top_bone(v) or "").startswith(fingers) for v in f.verts)
@@ -592,24 +596,7 @@ def military_arms(B, lod):
 	for sgn, side in ((1, "L"), (-1, "R")):
 		B.ellipsoid((sgn * 0.108, 0.016, 0.836), (0.045, 0.052, 0.046), "UpperArm." + side, "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.45)
 		B.ellipsoid((sgn * 0.072, 0.018, 0.852), (0.032, 0.052, 0.046), "Torso", "camo", 12 if lod == 0 else 8, 8 if lod == 0 else 6, dye=0.45)
-		# upper arm: shoulder cap to elbow; lower arm: elbow to the wrist. The cone's first radius is its low-x end.
-		for x0, x1, ra, rb, bone, cz, cy in ((0.085, 0.245, 0.046, 0.040, "UpperArm.", 0.832, 0.017), (0.236, 0.392, 0.036, 0.030, "LowerArm.", 0.846, 0.019)):
-			a, b = (ra, rb) if sgn > 0 else (rb, ra)
-			c0 = Vector((sgn * (x0 + x1) / 2, cy, cz))
-			vs = B.cyl(tuple(c0), a, x1 - x0, bone + side, "camo", axis="X", seg=seg, r2=b, dye=0.45)   # sleeves carry the side colour: TDM sides did not read from afar (FC judge)
-			# wrap the camo round the sleeve (angle round the arm, length along it) instead of the planar projection
-			col, row = tile("camo")
-			faces = {f for v in vs for f in v.link_faces if all(x in vs for x in f.verts)}
-			for f in faces:
-				# one angle per face (its centre) plus the loop's offset, so the face on the seam does not smear the whole tile
-				fc = f.calc_center_median() - c0
-				fa = math.atan2(fc.y, fc.z)
-				for l in f.loops:
-					d = l.vert.co - c0
-					da = (math.atan2(d.y, d.z) - fa + math.pi) % (2 * math.pi) - math.pi
-					ang = 0.5 + (fa + da) / (2 * math.pi)
-					along = d.x * sgn / CAMO_SPAN + 0.5
-					l[B.uv].uv = ((col * CELL + 3 + (0.05 + ang * 0.9) * (CELL - 6)) / B.W, (row * CELL + 3 + along * (CELL - 6)) / B.H)
+		sleeve(B, side, sgn, seg, lod)
 		sleeve_band(B, side, sgn, 0.162, 0.196, (0.017, 0.832))   # side marker in the side's full colour over the upper sleeve
 
 
@@ -659,6 +646,7 @@ def body_parts(B, lod):
 		for sx, side in ((1, "L"), (-1, "R")):
 			sleeve_band(B, side, sx, 0.198, 0.236, (0.037, 0.917))
 		back_patch(B, 0.95, 0.12, 0.066)
+		slim_trunk(B, lod)
 	else:
 		# military: from behind the jacket read as a box against narrow hips (judge D5): round the back's corners in toward the
 		# spine and ease the lower back in a little, so the trunk tapers to the belt. Only the trunk's own back half moves.
