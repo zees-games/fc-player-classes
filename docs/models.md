@@ -16,7 +16,7 @@ How a class body goes from a source model to the CDN. The source models are priv
 |---|---|
 | Copy the kit GLBs in under the manifest's file names | `python3 tools/models.py stage <out>` |
 | Write sizes and hashes into `classes.json` | `python3 tools/models.py pin` |
-| Check everything, including the staged files (`check_arms.py`: each elbow is one blended sleeve; `check_marks.py`: armbands end before the elbow's blend, the helmet band goes all round, hands draw the glove tile; `check_look.py`: trunk, head and gloves are not near black, needs numpy and Pillow; `check_armpit.py`: no hole under either shoulder that shows the inside of the body) | `python3 tools/models.py check --files` |
+| Check everything, including the staged files (`check_arms.py`: each elbow is one blended sleeve; `check_marks.py`: armbands end before the elbow's blend, the helmet band goes all round, hands draw the glove tile; `check_look.py`: trunk, head and gloves are not near black and the trunk has no near black patches, needs numpy and Pillow; `check_armpit.py`: no hole under either shoulder that shows the inside of the body) | `python3 tools/models.py check --files` |
 | Publish to the store and rewrite `content.lock.json` | `tools/publish.sh <version> --token-file <creator token>` |
 
 `stage` also runs `tools/fix_fingers.py`: the kit skeleton has no ring finger, so prepared bodies skin it (and every finger at LOD1 and LOD2) to the palm bone, which never curls.

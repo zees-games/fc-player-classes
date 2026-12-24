@@ -1,7 +1,7 @@
 """Holds how light a finished body's own colours are: the trunk (vest and sleeves), the head (hood and helmet) and the gloves.
 SWAT's kit drew near black in the shade of a real match and the gloves dark brown (owner footage), while military, painted
 lighter, read fine. The measure is the atlas's texels under LOD0's triangles, weighted by their area on the body (luma of the
-stored colour, median and lower quarter); no lighting, so the floors are for the albedo. `models.py check --files` runs it.
+stored colour; median, lower quarter and, for the trunk, tenth percentile); no lighting, so the floors are for the albedo. `models.py check --files` runs it.
 Needs numpy and Pillow (the atlas is a PNG or WebP).
   python3 tools/check_look.py <body.glb> [...]"""
 import io
@@ -11,8 +11,9 @@ from fix_fingers import Glb
 from check_arms import indices
 
 # (part, quantile) -> lowest luma. Set between what read black in a match (SWAT trunk 0.23, head 0.14, gloves 0.24) and what
-# read fine (military trunk 0.28).
-FLOORS = {("trunk", 0.5): 0.25, ("trunk", 0.25): 0.19, ("head", 0.5): 0.16, ("gloves", 0.5): 0.27}
+# read fine (military trunk 0.28). The tenth percentile holds the patches: a near black vest and backpack (military 0.069 in
+# pack 0.1.2) hide behind a fine median.
+FLOORS = {("trunk", 0.5): 0.25, ("trunk", 0.25): 0.19, ("trunk", 0.1): 0.12, ("head", 0.5): 0.16, ("gloves", 0.5): 0.27}
 HANDS = ("Hand", "Index", "Middle", "Pinky", "Thumb")
 
 
