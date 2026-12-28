@@ -89,28 +89,17 @@ def swat_head(B, lod):
 		x, y, z = p.x, p.y - c.y, p.z
 		return "face" if (y < -0.012 and 1.02 < z < 1.145 and abs(x) < 0.055) else "hood"
 	B.ellipsoid(c, (0.066, 0.056, 0.095), "Head", "hood", seg, rings, tfn=hood_tile)
-	for sx in (-1, 1):
-		B.box((sx * 0.0245, -0.0285, 1.1195), (0.026, 0.008, 0.007), "Head", "skin", rot=(0, math.radians(sx * 8), 0), bevel=0.002, seg=1)   # brow ridge
 	if lod < 2:
 		B.box((0, -0.0335, 1.083), (0.014, 0.014, 0.036), "Head", "skin", rot=(math.radians(-15), 0, 0), bevel=0.003, seg=1)   # nose
-	# balaclava over the nose and mouth (the skin stays on the eye band), a nose bridge under it, a vent and goggles
+	# balaclava over the nose and mouth (the skin and the eyes stay on the eye band) and a vent; the nose stays out
 	B.ellipsoid(c + Vector((0, -0.004, 0)), (0.0675, 0.0585, 0.097), "Head", "hood", seg + 2, rings + 2,
 		keep=lambda p: p.z < 1.071 and p.y < c.y - 0.006)
 	if lod < 2:
-		B.box((0, -0.0375, 1.075), (0.018, 0.016, 0.034), "Head", "hood", rot=(math.radians(-20), 0, 0), bevel=0.004, seg=1)   # nose
 		B.box((0, -0.028, 1.036), (0.04, 0.026, 0.02), "Head", "metal", bevel=0.003, seg=1)   # mouth vent, its back inside the balaclava
 		B.ellipsoid(Vector((0, -0.036, 1.003)), (0.031, 0.014, 0.016), "Head", "hood", 10, 6)   # rounded chin, narrower than the jaw
 		for sx in (-1, 1):   # jaw: the face narrows to the chin instead of a block. No skin cheek balls: they stuck out of the balaclava
 			B.ellipsoid(Vector((sx * 0.034, -0.024, 1.03)), (0.016, 0.02, 0.03), "Head", "hood", 8, 6)   # jaw: round, not a block
-	gz = 1.101
-	# goggle lens: a curved visor wrapping the brow, not a slab. It reaches back to the temples, where its arms run into the
-	# strap and ear cups: ending at y -0.03 with nothing beside it, it hung in the air in front of the face
-	B.ellipsoid(Vector((0, -0.004, gz)), (0.064, 0.042, 0.026), "Head", "eye", 16 if lod == 0 else 10, 6 if lod == 0 else 4,
-		keep=lambda p: p.y < -0.012)
-	if lod < 2:
-		for sx in (-1, 1):
-			B.box((sx * 0.0635, 0.008, gz), (0.006, 0.05, 0.012), "Head", "webbing", bevel=0.0015, seg=1)   # goggle arm
-		B.box((0, 0.03, gz), (0.15, 0.02, 0.012), "Head", "webbing", bevel=0.002, seg=1)   # strap
+	# no visor: opaque, it left a white face with no eyes (owner footage). The face tile's eyes and brows show.
 	hc = Vector((0, 0.022, 1.118))
 
 	def rim(p):

@@ -1,5 +1,8 @@
 """The painted tile strip fix_parts.py adds under a body's atlas: cloth, gear, camo, glove, face and side-marker tiles."""
 import math
+import os
+
+import bpy
 import numpy as np
 
 STRIP = 256          # pixel rows added under the old atlas
@@ -232,21 +235,12 @@ def camo_tiles(rng, tiles, body):
 
 
 def face_tile(rng):
-	"""The balaclava's eye band: brows, eyes, nose and jaw shade over skin."""
-	fc = np.ones((CELL, CELL, 3)) * np.array((0.64, 0.53, 0.47))[None, None, :]
-	fc = fc * (0.94 + 0.12 * noise(rng, CELL, CELL, 20))[:, :, None]
-	fy_, fx_ = np.mgrid[0:CELL, 0:CELL]
-	def blob(cx, cy, rx, ry, col, k):
-		m = np.clip(1.0 - np.hypot((fx_ - cx) / rx, (fy_ - cy) / ry), 0, 1)[:, :, None] * k
-		return col, m
-	for cx, cy, rx, ry, col, k in ((38, 82, 18, 5, (0.22, 0.12, 0.09), 0.9), (90, 82, 18, 5, (0.22, 0.12, 0.09), 0.9),  # brows
-			(38, 70, 8, 5, (0.80, 0.74, 0.68), 0.7), (90, 70, 8, 5, (0.80, 0.74, 0.68), 0.7),   # eye whites
-			(38, 70, 5, 5, (0.28, 0.2, 0.12), 1.0), (90, 70, 5, 5, (0.28, 0.2, 0.12), 1.0),   # irises
-			(64, 50, 6, 18, (0.45, 0.28, 0.22), 0.55), (64, 38, 12, 4, (0.38, 0.2, 0.17), 0.6),  # nose bridge shade, nostrils
-			(64, 20, 16, 4, (0.45, 0.17, 0.15), 0.9), (64, 8, 40, 7, (0.35, 0.25, 0.2), 0.45), (64, 118, 70, 22, (0.40, 0.30, 0.24), 0.7)):  # forehead under the rim   # mouth, jaw shade
-		col, m = blob(cx, cy, rx, ry, col, k)
-		fc = fc * (1 - m) + np.array(col)[None, None, :] * m
-	return np.clip(fc * np.array((0.72, 0.69, 0.65)), 0, 1)   # with the skin tile's level: lighter, it read white in game light
+	"""The balaclava's eye band and the face round it, from face_swat.png: the CC0 skin the military body wears
+	(MindFront, MakeHuman community; CREDITS.md) with eyes, lids and brows painted in. A painted face read as blank."""
+	img = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "face_swat.png"))
+	px = np.array(img.pixels[:], dtype=np.float32).reshape(CELL, CELL, 4)[:, :, :3]   # rows bottom-up, as the strip's
+	bpy.data.images.remove(img)
+	return px
 
 
 def paint_strip(rng, body):
