@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 How a class body goes from a source model to the CDN. The source models are private and never committed. The recipe lives in gs-player-char's `tools/avatar_prep/`, and its `docs/avatar-prep.md` explains the numbers.
 
 ## 1. Prepare

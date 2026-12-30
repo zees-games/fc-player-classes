@@ -60,6 +60,11 @@ Commit `classes.json` and `content.lock.json` together. Model files are never co
 
 These models keep improving: LOD tuning, far impostors, compressed textures and first-person arm fixes are tracked on Nightly under the fc-player-classes project. Re-fetch after a new lock lands.
 
+## Documentation
+
+- [`docs/manifest.md`](docs/manifest.md): classes.json lists Fatal Contact's player classes.
+- [`docs/models.md`](docs/models.md): How a class body goes from a source model to the CDN.
+
 ## Status
 
 - This pack is still a big work in progress and in development. A lot of it works, but it is not ready for general release or use yet.

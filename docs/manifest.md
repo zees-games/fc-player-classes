@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 `classes.json` lists Fatal Contact's player classes. `tools/models.py check` validates it, and CI runs that check on every push.
 
 ## Top level
